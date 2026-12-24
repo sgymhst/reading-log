@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>編集（試作）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="proto">試作の画面切り替え:
+<a href="index.html">一覧</a><a href="empty.html">0件</a><a href="detail.html">詳細</a><a href="form.html">登録</a><a href="form-error.html">入力の誤り</a><a href="discard.html">破棄の確認</a><a href="delete.html">削除確認</a><a href="errors.html">失敗の表示</a>
+</nav>
+<h1>本を編集</h1>
+<div class="field"><label for="title">タイトル（必須）</label><input id="title" type="text" value="こころ"></div>
+<div class="field"><label for="author">著者</label><input id="author" type="text" value="夏目漱石"></div>
+<div class="field"><label for="genre">ジャンル</label><select id="genre"><option>選択しない</option><option selected>小説</option><option>ビジネス</option><option>技術書</option><option>実用</option><option>漫画</option><option>エッセイ</option><option>その他</option></select></div>
+<div class="field"><label for="publisher">出版社</label><input id="publisher" type="text"></div>
+<div class="field"><span>読書状態</span><span><label><input type="radio" name="status">読みたい</label> <label><input type="radio" name="status">読書中</label> <label><input type="radio" name="status" checked>読了</label></span></div>
+<div class="field"><label for="finished">読了日</label><input id="finished" type="date" value="2026-12-20"><span class="note" style="grid-column:2">読了のときだけ入力できる</span></div>
+<div class="field"><label for="rating">評価</label><select id="rating"><option>未評価</option><option>★</option><option>★★</option><option>★★★</option><option selected>★★★★</option><option>★★★★★</option></select></div>
+<div class="field"><label for="memo">感想メモ</label><textarea id="memo" rows="6" maxlength="2000">1行目の感想。
+改行したとおりに表示する。</textarea><span class="note" style="grid-column:2">21 / 2000</span></div>
+<div class="actions"><a class="button" href="detail.html">取り消し</a><a class="button" href="detail.html">保存</a></div>
+</body>
+</html>
