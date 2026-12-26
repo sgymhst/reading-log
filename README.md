@@ -4,7 +4,7 @@
 
 ## 手元で動かす
 
-Node.js 26 と Docker が必要。
+Node.js 26 と Docker が必要。ブラウザのテストには Google Chrome も必要。
 
 ```bash
 npm ci
@@ -33,3 +33,15 @@ npm run lint
 npm run typecheck
 npm run build
 ```
+
+## テスト
+
+先に `docker compose up -d --wait` で DB を起動する。以前に `.env` を作っていた場合は、`.env.example` の `TEST_DATABASE_URL` を追加する。
+
+```bash
+npm test           # Vitest(DB の決まりなど)
+npm run test:e2e   # Playwright(入っている Chrome で画面を確かめる)
+```
+
+テストは開発用とは別の DB `reading_log_test` を使う(無ければ自動で作る)。テストは DB の中身を消すので、手元の `_test` で終わる DB 以外には接続しない。
+`test:e2e` はアプリを build して 3100 番で起動する。
