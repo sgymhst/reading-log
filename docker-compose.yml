@@ -1,0 +1,23 @@
+# 手元の開発用の PostgreSQL。公開先は Neon。
+# 下の既定のパスワードは手元専用(127.0.0.1 からしか接続できない)。公開先では使わない。
+services:
+  db:
+    image: postgres:18
+    container_name: reading_log_db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-reading_log}
+      POSTGRES_USER: ${POSTGRES_USER:-reading_log}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-reading_log_local}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # PostgreSQL 18 の公式イメージは /var/lib/postgresql にまとめて保存する(17 以前の /data とは違う)
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:
