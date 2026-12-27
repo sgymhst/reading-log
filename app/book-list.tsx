@@ -1,6 +1,7 @@
 "use client";
 
 // 一覧(S-1)の表。API から自分の記録を読み込んで表示する
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { formatRating, STATUS_LABELS } from "../lib/book-labels";
 import type { toBookResponse } from "../lib/book-response";
@@ -67,7 +68,9 @@ export function BookList() {
       <tbody>
         {state.books.map((book) => (
           <tr key={book.id}>
-            <td>{book.title}</td>
+            <td>
+              <Link href={`/books/${book.id}`}>{book.title}</Link>
+            </td>
             <td>{book.author}</td>
             <td>{STATUS_LABELS[book.status]}</td>
             <td>{formatRating(book.rating)}</td>

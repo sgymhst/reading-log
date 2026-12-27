@@ -30,8 +30,8 @@ const toBody = (values: Values) => ({
   rating: values.rating === "" ? null : Number(values.rating),
 });
 
-// 保存できたら null。できなければ、画面に出す内容を返す
-async function save(body: unknown): Promise<{ errors?: Errors; banner?: string } | null> {
+// 保存できたら新しい番号を返す。できなければ、画面に出す内容を返す
+async function save(body: unknown): Promise<{ id?: number; errors?: Errors; banner?: string }> {
   try {
     const response = await fetch("/api/books", {
       method: "POST",
@@ -39,7 +39,7 @@ async function save(body: unknown): Promise<{ errors?: Errors; banner?: string }
       body: JSON.stringify(body),
     });
     const result = await response.json();
-    if (response.status === 201 && typeof result?.id === "number") return null;
+    if (response.status === 201 && typeof result?.id === "number") return { id: result.id };
     if (response.status === 400 && result?.errors) return { errors: result.errors };
     if (response.status === 400 && typeof result?.message === "string") return { banner: result.message };
   } catch {
@@ -75,14 +75,15 @@ export function BookForm() {
     if (Object.keys(found).length > 0) return;
 
     setSaving(true);
-    const failure = await save(body);
-    if (!failure) {
-      // 移るまでボタンは押せないままにする(二重登録を防ぐ)
-      router.push("/");
+    const result = await save(body);
+    if (result.id !== undefined) {
+      // 移るまでボタンは押せないままにする(二重登録を防ぐ)。
+      // 戻るボタンで空の登録画面に戻らないように、この画面は履歴に残さない
+      router.replace(`/books/${result.id}`);
       return;
     }
-    setErrors(failure.errors ?? {});
-    setBanner(failure.banner ?? "");
+    setErrors(result.errors ?? {});
+    setBanner(result.banner ?? "");
     setSaving(false);
   }
 
