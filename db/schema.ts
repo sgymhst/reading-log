@@ -10,9 +10,7 @@ import {
   timestamp,
   varchar,
 } from "drizzle-orm/pg-core";
-
-export const GENRES = ["小説", "ビジネス", "技術書", "実用", "漫画", "エッセイ", "その他"] as const;
-export const STATUSES = ["want", "reading", "done"] as const;
+import { GENRES, STATUSES } from "../lib/book-options";
 
 // CHECK 制約に固定の一覧を書くための部品。利用者の入力には使わない
 const literalList = (values: readonly string[]) =>
