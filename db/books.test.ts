@@ -50,6 +50,17 @@ describe("保存できる値", () => {
   });
 });
 
+// 値は schema.ts から読まず、要件定義書 4-1 のとおりに書く。同じ一覧を参照すると、抜けた値を見逃す
+describe("選べる値", () => {
+  it.each(["小説", "ビジネス", "技術書", "実用", "漫画", "エッセイ", "その他"])("ジャンル %s は保存できる", async (genre) => {
+    await expect(insert({ genre })).resolves.toMatchObject([{ genre }]);
+  });
+
+  it.each(["want", "reading", "done"])("状態 %s は保存できる", async (status) => {
+    await expect(insert({ status })).resolves.toMatchObject([{ status }]);
+  });
+});
+
 describe("拒む値", () => {
   it.each([
     ["空のタイトル", { title: "" }, { constraint: "books_title_not_empty" }],
