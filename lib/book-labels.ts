@@ -1,5 +1,5 @@
 // 画面で使う表示の言葉(画面設計書)
-import type { STATUSES } from "../db/schema";
+import type { STATUSES } from "./book-options";
 
 export const STATUS_LABELS: Record<(typeof STATUSES)[number], string> = {
   want: "読みたい",

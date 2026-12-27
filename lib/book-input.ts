@@ -1,6 +1,6 @@
 // 登録と編集で送られる8項目の、整え方と確認(API 設計書 4章・5章)
 import { z } from "zod";
-import { GENRES, STATUSES } from "../db/schema";
+import { GENRES, STATUSES } from "./book-options";
 
 const FIELDS = ["title", "author", "genre", "publisher", "status", "finished_on", "rating", "memo"] as const;
 
