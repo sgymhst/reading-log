@@ -20,3 +20,8 @@ fieldset.field legend { float: left; padding: 0; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 dialog { border: 1px solid #888; border-radius: 6px; padding: 20px; min-width: 320px; }
 dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
+dl { display: grid; grid-template-columns: 7em 1fr; gap: 8px; }
+dt { color: #666; }
+dd { margin: 0; overflow-wrap: anywhere; }
+h1 { overflow-wrap: anywhere; }
+.memo { white-space: pre-wrap; }

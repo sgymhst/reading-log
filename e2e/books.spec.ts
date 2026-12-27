@@ -17,7 +17,21 @@ test("登録した本は、再読み込みしても、開き直しても残る�
   await page.getByLabel("読了", { exact: true }).check();
   await page.getByLabel("読了日").fill("2026-01-02");
   await page.getByLabel("評価").selectOption("4");
+  await page.getByLabel("感想メモ").fill("1行目\n<b>2行目</b>");
   await page.getByRole("button", { name: "保存" }).click();
+
+  // 保存すると詳細に移る。再読み込みしても、改行もタグの文字もそのまま読める
+  await expect(page).toHaveURL(/\/books\/\d+$/);
+  const detailUrl = page.url();
+  const details = page.locator("dd");
+  const detailExpected = ["夏目漱石", "未入力", "未入力", "読了（2026-01-02）", "★★★★☆", "1行目\n<b>2行目</b>"];
+  await expect(details).toHaveText(detailExpected, { useInnerText: true });
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "こころ" })).toBeVisible();
+  await expect(details).toHaveText(detailExpected, { useInnerText: true });
+  // toHaveText は改行を空白と同じに扱うので、画面に出る文字をそのまま比べる
+  expect(await page.locator("dd.memo").innerText()).toBe("1行目\n<b>2行目</b>");
+  await page.getByRole("link", { name: "一覧へ戻る" }).click();
 
   const expected = ["こころ", "夏目漱石", "読了", "★★★★☆"];
   await expect(rows(page).locator("td")).toHaveText(expected);
@@ -32,13 +46,21 @@ test("登録した本は、再読み込みしても、開き直しても残る�
   const again = await reopened.newPage();
   await again.goto("/");
   await expect(rows(again).locator("td")).toHaveText(expected);
-  await reopened.close();
 
   const other = await browser.newContext();
   const stranger = await other.newPage();
   await stranger.goto("/");
   await expect(stranger.getByText("まだ記録がありません")).toBeVisible();
+  // 詳細の URL を知っていても、他のブラウザからは読めない
+  await stranger.goto(detailUrl);
+  await expect(stranger.getByText("記録が見つかりません")).toBeVisible();
+  await expect(stranger.getByText("こころ")).toHaveCount(0);
+
+  // 一覧のタイトルから詳細に移れる
+  await again.getByRole("link", { name: "こころ" }).click();
+  await expect(again).toHaveURL(detailUrl);
   await other.close();
+  await reopened.close();
 });
 
 test("条件に合わない入力は理由が出て、入力が残り、登録されない", async ({ page }) => {

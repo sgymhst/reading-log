@@ -6,7 +6,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { BookForm } from "./book-form";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 
@@ -23,6 +24,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   push.mockReset();
+  replace.mockReset();
   fetchMock.mockReset();
 });
 
@@ -39,12 +41,12 @@ describe("登録", () => {
     expect(field("読了日")).toBeDisabled();
   });
 
-  it("タイトルだけで登録でき、一覧に戻る", async () => {
-    fetchMock.mockResolvedValue(reply({ id: 1 }, 201));
+  it("タイトルだけで登録でき、その本の詳細に移る", async () => {
+    fetchMock.mockResolvedValue(reply({ id: 7 }, 201));
     render(<BookForm />);
     type("タイトル（必須）", "こころ");
     click("保存");
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/books/7"));
     expect(fetchMock.mock.calls[0]).toMatchObject([
       "/api/books",
       { method: "POST", headers: { "content-type": "application/json" } },
@@ -73,7 +75,7 @@ describe("登録", () => {
     type("評価", "4");
     type("感想メモ", "1行目\n2行目");
     click("保存");
-    await waitFor(() => expect(push).toHaveBeenCalled());
+    await waitFor(() => expect(replace).toHaveBeenCalled());
     expect(sent()).toEqual({
       title: "こころ",
       author: "夏目漱石",
@@ -94,7 +96,7 @@ describe("登録", () => {
     type("読了日", "2026-01-02");
     fireEvent.click(field("読書中"));
     click("保存");
-    await waitFor(() => expect(push).toHaveBeenCalled());
+    await waitFor(() => expect(replace).toHaveBeenCalled());
     expect(sent()).toMatchObject({ status: "reading", finished_on: null });
   });
 
@@ -151,7 +153,7 @@ describe("誤りと失敗", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(field("タイトル（必須）")).toHaveValue("こころ");
     expect(screen.getByRole("button", { name: "保存" })).toBeEnabled();
-    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("サーバーが返した項目の誤りを、欄の下に出す", async () => {

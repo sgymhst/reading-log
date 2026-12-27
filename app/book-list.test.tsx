@@ -39,6 +39,12 @@ describe("一覧", () => {
     ]);
   });
 
+  it("タイトルは、その本の詳細へのリンクになる", async () => {
+    fetchMock.mockResolvedValue(reply({ books: [book({ id: 7 })] }));
+    render(<BookList />);
+    expect(await screen.findByRole("link", { name: "こころ" })).toHaveAttribute("href", "/books/7");
+  });
+
   it("HTML のタグは、文字としてそのまま表示する", async () => {
     fetchMock.mockResolvedValue(reply({ books: [book({ title: "<b>太字</b>" })] }));
     render(<BookList />);
