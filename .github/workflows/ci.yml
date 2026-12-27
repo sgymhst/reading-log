@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+# このワークフローはコードを読むだけ。書き込みの権限を渡さない
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # 版を固定する。Playwright が使う Chrome は、この実行環境に入っている
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:18
+        # この DB は CI の実行中だけ存在する。下の値は公開先では使わない
+        env:
+          POSTGRES_USER: reading_log
+          POSTGRES_PASSWORD: reading_log_ci
+          POSTGRES_DB: reading_log_test
+        ports:
+          - 5432:5432
+        # DB が接続を受け付けるまで、次の手順に進まない
+        options: >-
+          --health-cmd "pg_isready -U reading_log -d reading_log_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgresql://reading_log:reading_log_ci@127.0.0.1:5432/reading_log_test
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+
+      # package-lock.json のとおりに入れる
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      # schema.ts だけを直してマイグレーションを作り忘れていたら、ここで失敗させる
+      - name: schema.ts とマイグレーションのずれを確かめる
+        run: |
+          npm run db:generate
+          git status --porcelain drizzle
+          test -z "$(git status --porcelain drizzle)"
+      - run: npm test
+      # 中で build してから、ブラウザのテストを実行する
+      - run: npm run test:e2e
