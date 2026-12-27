@@ -45,8 +45,9 @@ test("条件に合わない入力は理由が出て、入力が残り、登録�
   await openForm(page);
   await page.getByLabel("著者").fill("夏目漱石");
   await page.getByLabel("読了", { exact: true }).check();
-  // 年だけを入れた、中途半端な日付(本物のブラウザの日付欄で確かめる)
-  await page.getByLabel("読了日").pressSequentially("2026");
+  // 最初の欄だけを入れた、中途半端な日付(本物のブラウザの日付欄で確かめる)
+  // 欄の並びはブラウザの言語で変わるので、1文字だけ打つ
+  await page.getByLabel("読了日").pressSequentially("1");
   await page.getByRole("button", { name: "保存" }).click();
 
   await expect(page.getByLabel("タイトル（必須）")).toHaveAccessibleDescription("タイトルを入力してください");
