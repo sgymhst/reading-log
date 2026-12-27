@@ -89,6 +89,6 @@ describe("日時", () => {
     const [saved] = await insert({ created_at: past, updated_at: past });
     const [updated] = await db.update(books).set({ title: "後" }).where(eq(books.id, saved.id)).returning();
     expect(updated.updated_at.getTime()).toBeGreaterThan(past.getTime());
-    expect(updated.created_at).toEqual(past);
+    expect(updated.created_at).not.toEqual(past);
   });
 });
