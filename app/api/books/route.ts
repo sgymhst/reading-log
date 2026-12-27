@@ -5,23 +5,9 @@ import { getDb } from "../../../db/client";
 import { books } from "../../../db/schema";
 import { parseBookInput } from "../../../lib/book-input";
 import { toBookResponse } from "../../../lib/book-response";
-import { resolveOwner } from "../../../lib/owner";
+import { withOwner } from "../../../lib/with-owner";
 
 const UNREADABLE = "送られたデータを読み取れません";
-
-// 持ち主を決めて処理し、どの返事にも cookie を付ける。失敗の内部の内容は返さない
-async function withOwner(request: NextRequest, handle: (ownerId: string) => Promise<NextResponse>) {
-  const owner = resolveOwner(request);
-  let response: NextResponse;
-  try {
-    response = await handle(owner.ownerId);
-  } catch (error) {
-    console.error("api/books", error instanceof Error ? (error.cause ?? error) : error);
-    response = NextResponse.json({ message: "サーバーでエラーが発生しました" }, { status: 500 });
-  }
-  owner.setCookie(response);
-  return response;
-}
 
 export async function GET(request: NextRequest) {
   return withOwner(request, async (ownerId) => {
