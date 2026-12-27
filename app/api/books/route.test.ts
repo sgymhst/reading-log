@@ -1,0 +1,153 @@
+// 本の一覧と登録の API を固定する(API 設計書 2・3・5章)。テスト用の DB を使う
+import { createHash } from "node:crypto";
+import { NextRequest } from "next/server";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import * as client from "../../../db/client";
+import { books } from "../../../db/schema";
+import { GET, POST } from "./route";
+
+const URL_BOOKS = "http://127.0.0.1/api/books";
+const alice = "a".repeat(43);
+const bob = "b".repeat(43);
+const input = {
+  title: "こころ",
+  author: "夏目漱石",
+  genre: "小説",
+  publisher: null,
+  status: "done",
+  finished_on: "2026-12-20",
+  rating: 4,
+  memo: "1行目\n2行目",
+};
+
+const cookie = (token: string) => ({ cookie: `owner=${token}` });
+const list = (token: string) => GET(new NextRequest(URL_BOOKS, { headers: cookie(token) }));
+const post = (body: string, token = alice, contentType = "application/json") =>
+  POST(
+    new NextRequest(URL_BOOKS, {
+      method: "POST",
+      headers: { ...cookie(token), "content-type": contentType },
+      body,
+    }),
+  );
+const register = (values: Record<string, unknown> = {}, token = alice) =>
+  post(JSON.stringify({ ...input, ...values }), token);
+const titles = async (token: string) =>
+  ((await (await list(token)).json()).books as { title: string }[]).map((book) => book.title);
+const rows = () => client.getDb().select().from(books);
+
+beforeEach(async () => {
+  vi.restoreAllMocks();
+  await client.getDb().delete(books);
+});
+
+afterAll(async () => {
+  await client.getDb().$client.end();
+});
+
+describe("POST /api/books", () => {
+  it("201 と、保存した記録の全項目を返す。owner_id は返さない", async () => {
+    const response = await register();
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(body).toEqual({
+      ...input,
+      id: expect.any(Number),
+      created_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+09:00$/),
+      updated_at: body.created_at,
+    });
+    // 文字列の日時が、DB の日時と同じ瞬間を指す(秒より下は切り捨て)
+    const [saved] = await rows();
+    expect(Date.parse(body.created_at)).toBe(Math.floor(saved.created_at.getTime() / 1000) * 1000);
+  });
+
+  it("DB には cookie の値ではなく、ハッシュ値が入る", async () => {
+    await register();
+    const [saved] = await rows();
+    expect(saved.owner_id).toBe(createHash("sha256").update(alice).digest("hex"));
+  });
+
+  it("本文の owner_id と id は使わない", async () => {
+    const body = await (await register({ owner_id: "other", id: 999 })).json();
+    expect(body.id).not.toBe(999);
+    const [saved] = await rows();
+    expect(saved.owner_id).not.toBe("other");
+  });
+
+  it("誤った入力は、項目ごとの理由と 400 を返し、保存しない", async () => {
+    const response = await register({ title: "　", rating: 6 });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      message: "入力内容を確認してください",
+      errors: { title: "タイトルを入力してください", rating: "評価は1〜5から選んでください" },
+    });
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it.each([
+    ["壊れた JSON", "{"],
+    ["空の本文", ""],
+    ["8項目が揃っていない", JSON.stringify({ title: "こころ" })],
+  ])("%s は 400(message のみ)", async (_label, body) => {
+    const response = await post(body);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ message: "送られたデータを読み取れません" });
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it("フォームから送れる形式は拒み、cookie を発行しない", async () => {
+    const response = await post(JSON.stringify(input), alice, "text/plain");
+    expect(response.status).toBe(400);
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(await rows()).toHaveLength(0);
+  });
+});
+
+describe("GET /api/books", () => {
+  it("記録が無ければ、空の一覧を返す", async () => {
+    const response = await list(alice);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ books: [] });
+  });
+
+  it("新しく登録した順に返す。同じ日時なら id の大きい順", async () => {
+    const owner_id = createHash("sha256").update(alice).digest("hex");
+    const at = (title: string, day: number) => ({
+      owner_id,
+      title,
+      status: "want" as const,
+      created_at: new Date(Date.UTC(2026, 0, day)),
+    });
+    // 登録の順と日時の順をずらして、id の順だけでは通らないようにする
+    await client.getDb().insert(books).values([at("新しい", 3), at("同じ日の1", 2), at("同じ日の2", 2)]);
+    await client.getDb().insert(books).values(at("古い", 1));
+    expect(await titles(alice)).toEqual(["新しい", "同じ日の2", "同じ日の1", "古い"]);
+  });
+
+  it("他の人の記録は出ない", async () => {
+    await register({ title: "Aの本" }, alice);
+    await register({ title: "Bの本" }, bob);
+    expect(await titles(alice)).toEqual(["Aの本"]);
+    expect(await titles(bob)).toEqual(["Bの本"]);
+  });
+
+  it("cookie の無いアクセスには、新しい ID を発行する", async () => {
+    await register();
+    const response = await GET(new NextRequest(URL_BOOKS));
+    expect(await response.json()).toEqual({ books: [] });
+    expect(response.headers.get("set-cookie")).toMatch(/^owner=[A-Za-z0-9_-]{43};.*HttpOnly/i);
+  });
+});
+
+describe("サーバー側の失敗", () => {
+  it("500 を返し、内部の内容は返さない", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(client, "getDb").mockImplementation(() => {
+      throw new Error("password authentication failed");
+    });
+    const response = await list(alice);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ message: "サーバーでエラーが発生しました" });
+    vi.restoreAllMocks();
+  });
+});
