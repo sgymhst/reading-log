@@ -107,3 +107,62 @@ test("削除は、キャンセルすると残り、削除すると一覧から�
   await page.goto(detailUrl);
   await expect(page.getByText("記録が見つかりません")).toBeVisible();
 });
+
+test("編集は保存すると残り、取り消すと元のまま。別のブラウザからは開けない", async ({ page, browser }) => {
+  await openForm(page);
+  await page.getByLabel("タイトル（必須）").fill("こころ");
+  await page.getByLabel("読了", { exact: true }).check();
+  await page.getByLabel("読了日").fill("2026-01-02");
+  await page.getByLabel("感想メモ").fill("1行目\n2行目");
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "こころ" })).toBeVisible();
+  const details = page.locator("dd");
+  const original = ["未入力", "未入力", "未入力", "読了（2026-01-02）", "未評価", "1行目\n2行目"];
+  await expect(details).toHaveText(original, { useInnerText: true });
+  const detailUrl = page.url();
+  // updated_at は保存のたびに進むので、比べる対象から外す
+  const read = async () => {
+    const body = await (await page.request.get(detailUrl.replace("/books/", "/api/books/"))).json();
+    delete body.updated_at;
+    return body;
+  };
+  const saved = await read();
+
+  // 何も変えずに保存しても、内容は変わらない
+  await page.getByRole("link", { name: "編集" }).click();
+  await expect(page.getByLabel("読了日")).toHaveValue("2026-01-02");
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(detailUrl);
+  await expect(details).toHaveText(original, { useInnerText: true });
+  expect(await read()).toEqual(saved);
+
+  // 取り消すと元のまま
+  await page.getByRole("link", { name: "編集" }).click();
+  await page.getByLabel("タイトル（必須）").fill("取り消す題名");
+  await page.getByRole("button", { name: "取り消し" }).click();
+  await page.getByRole("button", { name: "破棄する" }).click();
+  await expect(page).toHaveURL(detailUrl);
+  await expect(page.getByRole("heading", { level: 1, name: "こころ" })).toBeVisible();
+
+  // 保存すると、再読み込みしなくても新しい内容が出て、再読み込みしても残る
+  await page.getByRole("link", { name: "編集" }).click();
+  await page.getByLabel("タイトル（必須）").fill("坊っちゃん");
+  await page.getByLabel("読書中").check();
+  await page.getByLabel("評価").selectOption("5");
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(detailUrl);
+  const changed = ["未入力", "未入力", "未入力", "読書中", "★★★★★", "1行目\n2行目"];
+  await expect(page.getByRole("heading", { level: 1, name: "坊っちゃん" })).toBeVisible();
+  await expect(details).toHaveText(changed, { useInnerText: true });
+  await page.reload();
+  await expect(details).toHaveText(changed, { useInnerText: true });
+  await page.getByRole("link", { name: "一覧へ戻る" }).click();
+  await expect(rows(page).locator("td")).toHaveText(["坊っちゃん", "", "読書中", "★★★★★"]);
+
+  const other = await browser.newContext();
+  const stranger = await other.newPage();
+  await stranger.goto(`${detailUrl}/edit`);
+  await expect(stranger.getByText("記録が見つかりません")).toBeVisible();
+  await expect(stranger.getByRole("button", { name: "保存" })).toHaveCount(0);
+  await other.close();
+});

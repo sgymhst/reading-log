@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 登録画面(S-3)の動きを固定する(画面設計書 2章・4章・6章)
+// 登録・編集画面(S-3)の動きを固定する(画面設計書 2章・4章・6章)
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -185,5 +185,86 @@ describe("取り消し", () => {
     click("取り消し");
     click("破棄する");
     expect(push).toHaveBeenCalledWith("/");
+  });
+});
+
+describe("編集", () => {
+  const book = {
+    id: 7,
+    title: "こころ",
+    author: "夏目漱石",
+    genre: "小説" as const,
+    publisher: null,
+    status: "done" as const,
+    finished_on: "2026-01-02",
+    rating: 4,
+    memo: "1行目\n2行目",
+    created_at: "2026-12-25T10:00:00+09:00",
+    updated_at: "2026-12-25T10:00:00+09:00",
+  };
+
+  it("今の内容が入っている", () => {
+    render(<BookForm book={book} />);
+    expect(field("タイトル（必須）")).toHaveValue("こころ");
+    expect(field("著者")).toHaveValue("夏目漱石");
+    expect(field("ジャンル")).toHaveValue("小説");
+    expect(field("出版社")).toHaveValue("");
+    expect(field("読了")).toBeChecked();
+    expect(field("読了日")).toHaveValue("2026-01-02");
+    expect(field("評価")).toHaveValue("4");
+    expect(field("感想メモ")).toHaveValue("1行目\n2行目");
+  });
+
+  it("PUT で8項目を送り、詳細に移る(履歴は置き換える)", async () => {
+    fetchMock.mockResolvedValue(reply({ id: 7 }, 200));
+    render(<BookForm book={book} />);
+    type("タイトル（必須）", "坊っちゃん");
+    type("評価", "");
+    click("保存");
+    expect(screen.getByRole("button", { name: "保存" })).toBeDisabled();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/books/7"));
+    expect(fetchMock.mock.calls[0]).toMatchObject(["/api/books/7", { method: "PUT" }]);
+    expect(sent()).toEqual({
+      title: "坊っちゃん",
+      author: "夏目漱石",
+      genre: "小説",
+      publisher: "",
+      status: "done",
+      finished_on: "2026-01-02",
+      rating: null,
+      memo: "1行目\n2行目",
+    });
+  });
+
+  it.each([
+    ["404", () => Promise.resolve(reply({ message: "記録が見つかりません" }, 404)), "記録が見つかりません"],
+    ["500", () => Promise.resolve(reply({ message: "内部の内容" }, 500)), "保存できませんでした。もう一度お試しください。"],
+    ["返事なし", () => Promise.reject(new TypeError()), "保存できませんでした。もう一度お試しください。"],
+  ])("%s は画面の上部に知らせ、入力を残す", async (_label, result, message) => {
+    fetchMock.mockImplementation(result);
+    render(<BookForm book={book} />);
+    type("タイトル（必須）", "坊っちゃん");
+    click("保存");
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(field("タイトル（必須）")).toHaveValue("坊っちゃん");
+    expect(screen.getByRole("button", { name: "保存" })).toBeEnabled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("変更が無ければ、そのまま詳細に戻る", () => {
+    render(<BookForm book={book} />);
+    click("取り消し");
+    expect(replace).toHaveBeenCalledWith("/books/7");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("変更があれば確認し、破棄すると何も送らず詳細に戻る", () => {
+    render(<BookForm book={book} />);
+    type("著者", "");
+    click("取り消し");
+    expect(replace).not.toHaveBeenCalled();
+    click("破棄する");
+    expect(replace).toHaveBeenCalledWith("/books/7");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
