@@ -1,4 +1,4 @@
-// 1件の取得(API 設計書 3章)
+// 1件の取得と削除(API 設計書 3章)
 import { and, eq } from "drizzle-orm";
 import { type NextRequest, NextResponse } from "next/server";
 import { getDb } from "../../../../db/client";
@@ -26,5 +26,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       .from(books)
       .where(and(eq(books.id, id), eq(books.owner_id, ownerId)));
     return row ? NextResponse.json(toBookResponse(row)) : notFound();
+  });
+}
+
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  return withOwner(request, async (ownerId) => {
+    const id = parseId((await params).id);
+    if (id === null) return notFound();
+
+    // 持ち主の条件を DELETE 自体に入れる。消せた行が無ければ 404
+    const deleted = await getDb()
+      .delete(books)
+      .where(and(eq(books.id, id), eq(books.owner_id, ownerId)))
+      .returning({ id: books.id });
+    return deleted.length > 0 ? new NextResponse(null, { status: 204 }) : notFound();
   });
 }

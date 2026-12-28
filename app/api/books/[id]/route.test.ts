@@ -1,10 +1,10 @@
-// 1件を取得する API を固定する(API 設計書 3章、要件定義書 4-4)。テスト用の DB を使う
+// 1件を取得・削除する API を固定する(API 設計書 3章、要件定義書 4-4)。テスト用の DB を使う
 import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as client from "../../../../db/client";
 import { books } from "../../../../db/schema";
-import { GET } from "./route";
+import { DELETE, GET } from "./route";
 
 const alice = "a".repeat(43);
 const bob = "b".repeat(43);
@@ -12,6 +12,13 @@ const get = (id: string | number, token = alice) =>
   GET(new NextRequest(`http://127.0.0.1/api/books/${id}`, { headers: { cookie: `owner=${token}` } }), {
     params: Promise.resolve({ id: String(id) }),
   });
+
+const remove = (id: string | number, token = alice) =>
+  DELETE(
+    new NextRequest(`http://127.0.0.1/api/books/${id}`, { method: "DELETE", headers: { cookie: `owner=${token}` } }),
+    { params: Promise.resolve({ id: String(id) }) },
+  );
+const remaining = async () => (await client.getDb().select({ id: books.id }).from(books)).map((row) => row.id);
 
 async function insert() {
   const [row] = await client
@@ -93,6 +100,42 @@ describe("GET /api/books/{id}", () => {
     const response = await get(1);
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ message: "サーバーでエラーが発生しました" });
+    vi.restoreAllMocks();
+  });
+});
+
+describe("DELETE /api/books/{id}", () => {
+  it("自分の記録を消して 204。ほかの記録は残り、もう一度消すと 404", async () => {
+    const { id } = await insert();
+    const { id: keep } = await insert();
+    const response = await remove(id);
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe("");
+    expect(await remaining()).toEqual([keep]);
+    expect((await remove(id)).status).toBe(404);
+  });
+
+  it("他の人の記録は 404 で、DB に残る", async () => {
+    const { id } = await insert();
+    const response = await remove(id, bob);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ message: "記録が見つかりません" });
+    expect(await remaining()).toEqual([id]);
+  });
+
+  it.each(["abc", "0", "2147483648"])("番号でない値「%s」は、DB を使わずに 404", async (value) => {
+    const getDb = vi.spyOn(client, "getDb");
+    expect((await remove(value)).status).toBe(404);
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it("サーバー側の失敗は 500", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(client, "getDb").mockImplementation(() => {
+      throw new Error("boom");
+    });
+    expect((await remove(1)).status).toBe(500);
+    // 後片付け(afterAll)で本物の getDb を使うので、差し替えを戻す
     vi.restoreAllMocks();
   });
 });
