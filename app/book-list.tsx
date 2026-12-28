@@ -36,7 +36,8 @@ export function BookList() {
       {/* key: 戻るボタンなどで URL が変わったら、欄の中身も合わせる */}
       <form role="search" className="search" onSubmit={search} key={`form:${keyword}`}>
         <label htmlFor="q">検索</label>
-        <input id="q" name="q" type="search" defaultValue={keyword} />
+        {/* 検索語は URL に入るので、長すぎるとサーバーの上限を超えて、画面ごとエラーになる */}
+        <input id="q" name="q" type="search" maxLength={100} defaultValue={keyword} />
         <button type="submit" className="button">
           検索
         </button>
