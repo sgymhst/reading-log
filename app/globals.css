@@ -25,3 +25,5 @@ dt { color: #666; }
 dd { margin: 0; overflow-wrap: anywhere; }
 h1 { overflow-wrap: anywhere; }
 .memo { white-space: pre-wrap; }
+.search { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.search input { flex: 1; font: inherit; padding: 4px; }

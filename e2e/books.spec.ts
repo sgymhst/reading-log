@@ -166,3 +166,43 @@ test("編集は保存すると残り、取り消すと元のまま。別のブ�
   await expect(stranger.getByRole("button", { name: "保存" })).toHaveCount(0);
   await other.close();
 });
+
+test("検索は、再読み込みや戻るボタンでも結果が残り、空にすると全件に戻る", async ({ page }) => {
+  for (const [title, memo] of [["こころ", "先生の手紙"], ["坊っちゃん", "赤シャツ"]]) {
+    await openForm(page);
+    await page.getByLabel("タイトル（必須）").fill(title);
+    await page.getByLabel("感想メモ").fill(memo);
+    await page.getByRole("button", { name: "保存" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  }
+  await page.goto("/");
+  const titles = rows(page).locator("td:first-child");
+  const box = page.getByRole("searchbox", { name: "検索" });
+  await expect(titles).toHaveText(["坊っちゃん", "こころ"]);
+
+  // Enter で検索する
+  await box.fill("先生");
+  await box.press("Enter");
+  await expect(titles).toHaveText(["こころ"]);
+  await page.reload();
+  await expect(titles).toHaveText(["こころ"]);
+  await expect(box).toHaveValue("先生");
+
+  await page.getByRole("link", { name: "こころ" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "こころ" })).toBeVisible();
+  await page.goBack();
+  await expect(titles).toHaveText(["こころ"]);
+  await expect(box).toHaveValue("先生");
+
+  await box.fill("無い言葉");
+  await page.getByRole("button", { name: "検索" }).click();
+  await expect(page.getByText("該当する本がありません")).toBeVisible();
+  await page.goBack();
+  await expect(box).toHaveValue("先生");
+  await expect(titles).toHaveText(["こころ"]);
+
+  await box.fill("");
+  await box.press("Enter");
+  await expect(page).toHaveURL("/");
+  await expect(titles).toHaveText(["坊っちゃん", "こころ"]);
+});

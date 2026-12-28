@@ -1,5 +1,5 @@
-// 本の一覧と登録(API 設計書 3章)
-import { desc, eq } from "drizzle-orm";
+// 本の一覧・検索と登録(API 設計書 3章)
+import { and, desc, eq, ilike, or } from "drizzle-orm";
 import { type NextRequest, NextResponse } from "next/server";
 import { getDb } from "../../../db/client";
 import { books } from "../../../db/schema";
@@ -8,12 +8,22 @@ import { toBookResponse } from "../../../lib/book-response";
 import { isJsonRequest, unreadable } from "../../../lib/json-request";
 import { withOwner } from "../../../lib/with-owner";
 
+// タイトル、著者、ジャンル、出版社、感想メモの部分一致。% と _ と \ は、普通の文字として探す
+function matches(keyword: string) {
+  const pattern = `%${keyword.replace(/[\\%_]/g, "\\$&")}%`;
+  return or(...[books.title, books.author, books.genre, books.publisher, books.memo].map((column) => ilike(column, pattern)));
+}
+
 export async function GET(request: NextRequest) {
   return withOwner(request, async (ownerId) => {
+    const keyword = request.nextUrl.searchParams.get("q")?.trim() ?? "";
+    // NUL 文字は保存できないので一致する本は無い。DB に渡すとエラーになる
+    if (keyword.includes("\u0000")) return NextResponse.json({ books: [] });
+
     const rows = await getDb()
       .select()
       .from(books)
-      .where(eq(books.owner_id, ownerId))
+      .where(and(eq(books.owner_id, ownerId), keyword ? matches(keyword) : undefined))
       .orderBy(desc(books.created_at), desc(books.id));
     return NextResponse.json({ books: rows.map(toBookResponse) });
   });
