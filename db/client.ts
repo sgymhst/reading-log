@@ -10,7 +10,11 @@ export function getDb() {
   if (!globalForDb.db) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL がありません");
-    globalForDb.db = drizzle(new Pool({ connectionString: url }));
+    const pool = new Pool({ connectionString: url });
+    // 使っていない接続を DB 側が切ると error が出る。受け手が無いとプロセスが落ちうる。
+    // エラーには接続の情報が付くので、message だけを残す。切れた接続は Pool が捨て、次は張り直す
+    pool.on("error", (error) => console.error("DB の接続が切れました", error.message));
+    globalForDb.db = drizzle(pool);
   }
   return globalForDb.db;
 }

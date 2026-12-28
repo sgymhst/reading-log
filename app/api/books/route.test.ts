@@ -152,6 +152,22 @@ describe("サーバー側の失敗", () => {
   });
 });
 
+describe("返事のキャッシュ", () => {
+  it("持ち主ごとに違う返事は、成功も失敗もキャッシュさせない", async () => {
+    expect((await list(alice)).headers.get("cache-control")).toBe("private, no-store");
+    expect((await register()).headers.get("cache-control")).toBe("private, no-store");
+
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(client, "getDb").mockImplementation(() => {
+      throw new Error("失敗");
+    });
+    const failed = await list(alice);
+    expect(failed.status).toBe(500);
+    expect(failed.headers.get("cache-control")).toBe("private, no-store");
+    vi.restoreAllMocks();
+  });
+});
+
 describe("読了日の下限(登録)", () => {
   it("1900 年より前は 400 で、保存しない", async () => {
     const response = await register({ finished_on: "1899-12-31" });
