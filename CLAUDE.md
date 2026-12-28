@@ -10,7 +10,7 @@
 
 ```
 # Issue作成コマンド
-gh issue create --title "タイトル" --label "feature" --body "..."
+gh issue create --title "タイトル" --label "enhancement" --body "..."
 ```
 
 Issueなしで作業を始めることは禁止。
