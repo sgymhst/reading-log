@@ -1,8 +1,9 @@
 "use client";
 
-// 一覧(S-1)の表。API から自分の記録を読み込んで表示する
+// 一覧(S-1)の検索欄と表。検索語は URL の q に持ち、API から自分の記録を読み込んで表示する
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { type FormEvent, useEffect, useState } from "react";
 import { formatRating, STATUS_LABELS } from "../lib/book-labels";
 import type { toBookResponse } from "../lib/book-response";
 
@@ -10,8 +11,9 @@ type Book = ReturnType<typeof toBookResponse>;
 type State = { status: "loading" } | { status: "error" } | { status: "ok"; books: Book[] };
 
 // 返事が無い、200 でない、想定した形でない場合は、どれも失敗にする(API 設計書 5章)
-async function fetchBooks(): Promise<Book[]> {
-  const response = await fetch("/api/books", { cache: "no-store" });
+async function fetchBooks(keyword: string): Promise<Book[]> {
+  const url = keyword ? `/api/books?q=${encodeURIComponent(keyword)}` : "/api/books";
+  const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) throw new Error(`status ${response.status}`);
   const body = await response.json();
   if (!Array.isArray(body?.books)) throw new Error("unexpected body");
@@ -19,20 +21,46 @@ async function fetchBooks(): Promise<Book[]> {
 }
 
 export function BookList() {
+  const router = useRouter();
+  const keyword = (useSearchParams().get("q") ?? "").trim();
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = String(new FormData(event.currentTarget).get("q")).trim();
+    if (next !== keyword) router.push(next ? `/?q=${encodeURIComponent(next)}` : "/");
+  }
+
+  return (
+    <>
+      {/* key: 戻るボタンなどで URL が変わったら、欄の中身も合わせる */}
+      <form role="search" className="search" onSubmit={search} key={`form:${keyword}`}>
+        <label htmlFor="q">検索</label>
+        <input id="q" name="q" type="search" defaultValue={keyword} />
+        <button type="submit" className="button">
+          検索
+        </button>
+      </form>
+      {/* key: 検索語が変わったら、読み込み中からやり直す */}
+      <Results key={`results:${keyword}`} keyword={keyword} />
+    </>
+  );
+}
+
+function Results({ keyword }: { keyword: string }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     // 画面を離れた後や、読み直した後に届いた古い返事は使わない
     let stale = false;
-    fetchBooks().then(
+    fetchBooks(keyword).then(
       (books) => !stale && setState({ status: "ok", books }),
       () => !stale && setState({ status: "error" }),
     );
     return () => {
       stale = true;
     };
-  }, [attempt]);
+  }, [keyword, attempt]);
 
   if (state.status === "loading") return <p>読み込み中です</p>;
 
@@ -53,7 +81,7 @@ export function BookList() {
     );
   }
 
-  if (state.books.length === 0) return <p>まだ記録がありません</p>;
+  if (state.books.length === 0) return <p>{keyword ? "該当する本がありません" : "まだ記録がありません"}</p>;
 
   return (
     <table>
