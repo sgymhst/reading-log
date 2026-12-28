@@ -1,14 +1,27 @@
 // @vitest-environment jsdom
-// 詳細(S-2)の表示を固定する(画面設計書 1章・4章)
+// 詳細(S-2)の表示と削除(S-4)を固定する(画面設計書 1章・3章・4章)
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { BookDetail } from "./book-detail";
 
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 
+// jsdom は <dialog> の開閉を持たないので、open の付け外しだけを用意する
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+});
+
 afterEach(() => {
+  replace.mockReset();
   cleanup();
   fetchMock.mockReset();
 });
@@ -63,5 +76,63 @@ describe("詳細", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("読み込めませんでした。");
     fireEvent.click(screen.getByRole("button", { name: "再読み込み" }));
     expect(await screen.findByRole("heading", { name: "こころ" })).toBeInTheDocument();
+  });
+});
+
+describe("削除", () => {
+  const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  async function openConfirm(result: () => Promise<Response>) {
+    fetchMock.mockResolvedValueOnce(reply(book)).mockImplementation(result);
+    render(<BookDetail id="7" />);
+    await screen.findByRole("heading");
+    click("削除");
+  }
+  const gone = () => Promise.resolve(new Response(null, { status: 204 }));
+
+  it("確認を出し、キャンセルすると何も送らない", async () => {
+    await openConfirm(gone);
+    expect(screen.getByRole("dialog")).toHaveTextContent("『こころ』を削除しますか？元に戻せません。");
+    click("キャンセル");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("「削除する」で DELETE を送り、一覧に移る(履歴は置き換える)", async () => {
+    await openConfirm(gone);
+    click("削除する");
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
+    expect(fetchMock.mock.calls[1]).toEqual(["/api/books/7", { method: "DELETE" }]);
+  });
+
+  it("送信中はどちらのボタンも押せず、2回送らない", async () => {
+    await openConfirm(() => new Promise(() => {}));
+    click("削除する");
+    click("削除する");
+    expect(screen.getByRole("button", { name: "削除する" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "キャンセル" })).toBeDisabled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("404 は、見つからないことを表示する", async () => {
+    await openConfirm(() => Promise.resolve(reply({ message: "記録が見つかりません" }, 404)));
+    click("削除する");
+    expect(await screen.findByText("記録が見つかりません")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "削除" })).not.toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["500", () => Promise.resolve(reply({}, 500))],
+    ["返事なし", () => Promise.reject(new TypeError())],
+    ["204 でない成功", () => Promise.resolve(reply({}, 200))],
+  ])("%s はダイアログを閉じて上部に知らせ、押し直せる", async (_label, result) => {
+    await openConfirm(result);
+    click("削除する");
+    expect(await screen.findByRole("alert")).toHaveTextContent("削除できませんでした。もう一度お試しください。");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+    click("削除");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "削除する" })).toBeEnabled();
   });
 });
