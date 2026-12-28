@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>デザイン案</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#f2f2f0;color:#222426;font-family:"Yu Gothic UI","Meiryo",sans-serif;line-height:1.6}
+header.intro{max-width:960px;margin:0 auto 24px}header.intro a{color:#222426}
+.label{max-width:960px;margin:32px auto 8px;color:#5c6064;font-size:13px}
+.screen{max-width:960px;margin:0 auto;padding:28px;background:#ffffff;border-radius:10px;overflow:hidden}
+h2{margin:0;font-size:24px}a{color:#222426}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:16px}
+.button{display:inline-block;padding:7px 18px;border:1px solid #222426;border-radius:6px;background:#222426;color:#ffffff;font:inherit;text-decoration:none}
+.button.quiet{background:transparent;color:#222426;border-color:#e2e2df}
+.button.danger{background:transparent;color:#a3262b;border-color:#a3262b}
+input,select,textarea{font:inherit;padding:6px 10px;border:1px solid #e2e2df;border-radius:6px;background:#ffffff;color:#222426;min-width:0}
+.search{display:flex;gap:8px;align-items:center;margin-bottom:12px}.search input{flex:1}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #e2e2df}th{color:#5c6064;font-size:13px}
+dl{display:grid;grid-template-columns:7em 1fr;gap:10px;margin:0}dt{color:#5c6064}dd{margin:0}
+.field{display:grid;grid-template-columns:9em 1fr;gap:8px;align-items:center;margin-bottom:10px}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.tank{margin:0;height:220px;border-radius:10px;overflow:hidden;position:relative}.tank svg{width:100%;height:100%;display:block}
+.tank figcaption{position:absolute;left:10px;bottom:8px;padding:1px 8px;border-radius:4px;background:#000a;color:#fff;font-size:12px}
+.swim{animation:swim 9s ease-in-out infinite alternate}.slow{animation-duration:13s}.late{animation-delay:-4s}
+.bubble{animation:rise 7s linear infinite}
+@keyframes swim{to{transform:translateX(34px)}}
+@keyframes rise{to{transform:translateY(-160px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.swim,.bubble{animation:none}}
+</style>
+</head>
+<body>
+<div class="screen"><h1>デザイン案（Issue #58）</h1><p><strong>A: 夜の水槽に決定（2026-12-28）</strong></p><ul><li><a href="a-night.html">A: 夜の水槽</a> — 濃い青の背景に、照明に照らされた水槽。一覧では大きく、他の画面では細い帯。</li><li><a href="b-planted.html">B: 昼の水草水槽</a> — 淡い水色と緑で明るく穏やか。水槽は右側に置き、どの画面でも見える。</li><li><a href="c-window.html">C: 窓のある白い部屋</a> — 白地で読みやすさを優先し、色は水槽だけ。水槽は見出しの横の小さな窓。</li></ul></div>
+</body>
+</html>
