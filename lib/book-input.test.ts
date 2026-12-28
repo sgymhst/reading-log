@@ -98,6 +98,22 @@ describe("読了日(日本時間で判定する)", () => {
   );
 });
 
+describe("読了日の下限", () => {
+  it("1900-01-01 は通る", () => {
+    expect(parse({ status: "done", finished_on: "1900-01-01" })).toMatchObject({ ok: true });
+  });
+
+  it.each(["1899-12-31", "0006-01-02"])("%s は誤り", (finished_on) => {
+    expect(parse({ status: "done", finished_on })).toMatchObject({
+      errors: { finished_on: "読了日は1900-01-01以降の日付を入力してください" },
+    });
+  });
+
+  it("読了でなければ、古い日付が送られても null にして通す", () => {
+    expect(parse({ status: "want", finished_on: "0006-01-02" })).toMatchObject({ value: { finished_on: null } });
+  });
+});
+
 describe("誤りの文言", () => {
   it.each([
     ["title", "　", "タイトルを入力してください"],

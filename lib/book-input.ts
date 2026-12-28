@@ -7,6 +7,10 @@ const FIELDS = ["title", "author", "genre", "publisher", "status", "finished_on"
 const DATE_INVALID = "読了日は正しい日付を入力してください";
 const DATE_FUTURE = "読了日は今日以前の日付を入力してください";
 
+// 年の打ち間違い(0006 年など)を保存しないための下限
+const DATE_MIN = "1900-01-01";
+const DATE_TOO_OLD = `読了日は${DATE_MIN}以降の日付を入力してください`;
+
 // 文字数は符号位置で数える。value.length や Zod の max は、絵文字を2文字に数える
 const withinLength = (max: number) => (value: string) => [...value].length <= max;
 
@@ -62,6 +66,7 @@ const bookSchema = (today: string) =>
       z
         .string({ error: DATE_INVALID })
         .refine(isRealDate, { error: DATE_INVALID, abort: true })
+        .refine((value) => value >= DATE_MIN, DATE_TOO_OLD)
         .refine((value) => value <= today, DATE_FUTURE)
         .nullable(),
     ),

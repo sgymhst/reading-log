@@ -151,3 +151,14 @@ describe("サーバー側の失敗", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("読了日の下限(登録)", () => {
+  it("1900 年より前は 400 で、保存しない", async () => {
+    const response = await register({ finished_on: "1899-12-31" });
+    expect(response.status).toBe(400);
+    expect((await response.json()).errors).toEqual({
+      finished_on: "読了日は1900-01-01以降の日付を入力してください",
+    });
+    expect(await rows()).toEqual([]);
+  });
+});
