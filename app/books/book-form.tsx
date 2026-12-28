@@ -1,11 +1,12 @@
 "use client";
 
-// 本の入力フォーム(S-3)。入力の確認は API と同じもので行う
+// 本の入力フォーム(S-3)。登録と編集で共通。入力の確認は API と同じもので行う
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { parseBookInput } from "../../lib/book-input";
 import { STATUS_LABELS } from "../../lib/book-labels";
 import { GENRES, STATUSES } from "../../lib/book-options";
+import type { Book } from "./use-book";
 
 const EMPTY = {
   title: "",
@@ -23,6 +24,18 @@ type Errors = Partial<Record<keyof Values, string>>;
 const SAVE_FAILED = "保存できませんでした。もう一度お試しください。";
 const DATE_INVALID = "読了日は正しい日付を入力してください";
 
+// 保存してある内容を、入力欄の値にする
+const toValues = (book: Book): Values => ({
+  title: book.title,
+  author: book.author ?? "",
+  genre: book.genre ?? "",
+  publisher: book.publisher ?? "",
+  status: book.status,
+  finished_on: book.finished_on ?? "",
+  rating: book.rating === null ? "" : String(book.rating),
+  memo: book.memo ?? "",
+});
+
 // 送る形にする。空欄を null にするなどの整え方は parseBookInput とサーバーに任せる
 const toBody = (values: Values) => ({
   ...values,
@@ -30,27 +43,33 @@ const toBody = (values: Values) => ({
   rating: values.rating === "" ? null : Number(values.rating),
 });
 
-// 保存できたら新しい番号を返す。できなければ、画面に出す内容を返す
-async function save(body: unknown): Promise<{ id?: number; errors?: Errors; banner?: string }> {
+// 保存できたら番号を返す。できなければ、画面に出す内容を返す。id があれば編集
+async function save(
+  body: unknown,
+  id: number | undefined,
+): Promise<{ id?: number; errors?: Errors; banner?: string }> {
+  const editing = id !== undefined;
   try {
-    const response = await fetch("/api/books", {
-      method: "POST",
+    const response = await fetch(editing ? `/api/books/${id}` : "/api/books", {
+      method: editing ? "PUT" : "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
     const result = await response.json();
-    if (response.status === 201 && typeof result?.id === "number") return { id: result.id };
+    if (response.status === (editing ? 200 : 201) && typeof result?.id === "number") return { id: result.id };
     if (response.status === 400 && result?.errors) return { errors: result.errors };
-    if (response.status === 400 && typeof result?.message === "string") return { banner: result.message };
+    const explains = response.status === 400 || (editing && response.status === 404);
+    if (explains && typeof result?.message === "string") return { banner: result.message };
   } catch {
     // 返事が無い、JSON でない場合は、下の文言を出す
   }
   return { banner: SAVE_FAILED };
 }
 
-export function BookForm() {
+export function BookForm({ book }: { book?: Book }) {
   const router = useRouter();
-  const [values, setValues] = useState<Values>(EMPTY);
+  const [initial] = useState<Values>(() => (book ? toValues(book) : EMPTY));
+  const [values, setValues] = useState<Values>(initial);
   const [errors, setErrors] = useState<Errors>({});
   const [banner, setBanner] = useState("");
   const [saving, setSaving] = useState(false);
@@ -75,10 +94,10 @@ export function BookForm() {
     if (Object.keys(found).length > 0) return;
 
     setSaving(true);
-    const result = await save(body);
+    const result = await save(body, book?.id);
     if (result.id !== undefined) {
       // 移るまでボタンは押せないままにする(二重登録を防ぐ)。
-      // 戻るボタンで空の登録画面に戻らないように、この画面は履歴に残さない
+      // 戻るボタンで入力の画面に戻らないように、この画面は履歴に残さない
       router.replace(`/books/${result.id}`);
       return;
     }
@@ -87,10 +106,16 @@ export function BookForm() {
     setSaving(false);
   }
 
-  function cancel() {
-    const changed = JSON.stringify(values) !== JSON.stringify(EMPTY) || hasBadDate();
-    if (changed) dialogRef.current?.showModal();
+  // 取り消しの戻り先は、登録では一覧、編集では詳細
+  function leave() {
+    if (book) router.replace(`/books/${book.id}`);
     else router.push("/");
+  }
+
+  function cancel() {
+    const changed = JSON.stringify(values) !== JSON.stringify(initial) || hasBadDate();
+    if (changed) dialogRef.current?.showModal();
+    else leave();
   }
 
   // 入力欄と、その誤りの理由を結び付ける
@@ -193,7 +218,7 @@ export function BookForm() {
           <button type="button" className="button" onClick={() => dialogRef.current?.close()}>
             入力を続ける
           </button>
-          <button type="button" className="button" onClick={() => router.push("/")}>
+          <button type="button" className="button" onClick={leave}>
             破棄する
           </button>
         </div>

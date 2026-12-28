@@ -46,6 +46,7 @@ describe("詳細", () => {
     render(<BookDetail id="7" />);
     expect(await screen.findByRole("heading", { name: "こころ" })).toBeInTheDocument();
     expect(fetchMock.mock.calls[0][0]).toBe("/api/books/7");
+    expect(screen.getByRole("link", { name: "編集" })).toHaveAttribute("href", "/books/7/edit");
     expect(values()).toEqual(["夏目漱石", "小説", "岩波書店", "読了（2026-12-20）", "★★★★☆", "1行目\n<b>2行目</b>"]);
   });
 
