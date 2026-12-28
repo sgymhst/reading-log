@@ -268,3 +268,16 @@ describe("編集", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("読了日の下限", () => {
+  it("1900 年より前は送らず、欄の下に理由を出して、入力を残す", () => {
+    render(<BookForm />);
+    type("タイトル（必須）", "こころ");
+    fireEvent.click(field("読了"));
+    type("読了日", "0006-01-02");
+    click("保存");
+    expect(field("読了日")).toHaveAccessibleDescription("読了日は1900-01-01以降の日付を入力してください");
+    expect(field("読了日")).toHaveValue("0006-01-02");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
