@@ -1,4 +1,4 @@
-// 本の一覧と登録の API を固定する(API 設計書 2・3・5章)。テスト用の DB を使う
+// 本の一覧・検索と登録の API を固定する(API 設計書 2・3・5章)。テスト用の DB を使う
 import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -160,5 +160,57 @@ describe("読了日の下限(登録)", () => {
       finished_on: "読了日は1900-01-01以降の日付を入力してください",
     });
     expect(await rows()).toEqual([]);
+  });
+});
+
+describe("GET /api/books?q=", () => {
+  const search = async (q: string, token = alice) => {
+    const url = `${URL_BOOKS}?q=${encodeURIComponent(q)}`;
+    const response = await GET(new NextRequest(url, { headers: cookie(token) }));
+    expect(response.status).toBe(200);
+    return ((await response.json()).books as { title: string }[]).map((book) => book.title);
+  };
+  const plain = { author: null, genre: null, publisher: null, memo: null };
+
+  it.each([
+    ["title", "ころ"],
+    ["author", "漱石"],
+    ["publisher", "波書"],
+    ["memo", "先生"],
+    ["genre", "技術"],
+  ])("%s の部分一致で探せる", async (field, keyword) => {
+    const values = { title: "こころ", author: "夏目漱石", publisher: "岩波書店", memo: "先生の手紙", genre: "技術書" };
+    await register({ ...plain, title: "別の本" });
+    await register({ ...plain, title: "当たり", [field]: values[field as keyof typeof values] });
+    expect(await search(keyword)).toEqual([field === "title" ? "こころ" : "当たり"]);
+  });
+
+  it("英字の大文字と小文字は区別せず、前後の空白(全角も)は無視する", async () => {
+    await register({ ...plain, title: "React入門" });
+    expect(await search("　 rEACT ")).toEqual(["React入門"]);
+  });
+
+  it("空や空白だけなら全件を、新しい順で返す", async () => {
+    await register({ ...plain, title: "1冊目" });
+    await register({ ...plain, title: "2冊目" });
+    for (const q of ["", " 　 "]) expect(await search(q)).toEqual(["2冊目", "1冊目"]);
+  });
+
+  it.each(["%", "_", "\\"])("「%s」は普通の文字として探す", async (mark) => {
+    await register({ ...plain, title: "記号なし" });
+    await register({ ...plain, title: `記号${mark}あり` });
+    expect(await search(mark)).toEqual([`記号${mark}あり`]);
+  });
+
+  it("他の人の記録は、どの項目が一致しても出ない", async () => {
+    await register({ title: "こころ" });
+    expect(await search("こころ", bob)).toEqual([]);
+    expect(await search("漱石", bob)).toEqual([]);
+  });
+
+  it("該当が無ければ空。NUL 文字を含んでもエラーにしない", async () => {
+    await register();
+    expect(await search("無い言葉")).toEqual([]);
+    expect(await search("こ\u0000")).toEqual([]);
   });
 });
