@@ -68,6 +68,17 @@ async function save(
   return { banner: SAVE_FAILED };
 }
 
+// この TypeScript の型定義に無いので、使う分だけ書く
+type NavigationHistory = { currentEntry: { index: number } | null; entries(): { url: string | null }[] };
+
+// 1つ前の履歴が、この本の詳細かどうか。Navigation API の無いブラウザでは false
+function cameFromDetail(id: number) {
+  const { navigation } = window as { navigation?: NavigationHistory };
+  const index = navigation?.currentEntry?.index ?? 0;
+  const previous = navigation && index > 0 ? navigation.entries()[index - 1].url : null;
+  return previous !== null && new URL(previous).pathname === `/books/${id}`;
+}
+
 export function BookForm({ book }: { book?: Book }) {
   const router = useRouter();
   const [initial] = useState<Values>(() => (book ? toValues(book) : EMPTY));
@@ -77,6 +88,13 @@ export function BookForm({ book }: { book?: Book }) {
   const [saving, setSaving] = useState(false);
   const dateRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+
+  // 編集を終えて詳細に移る。詳細から来たなら1つ戻る(置き換えると、同じ詳細が履歴に2つ並ぶ)。
+  // それ以外(URL を直接開いた等)は、戻るとアプリの外に出ることがあるので置き換える
+  function showDetail(id: number) {
+    if (cameFromDetail(id)) router.back();
+    else router.replace(`/books/${id}`);
+  }
 
   const set = (name: keyof Values) => (event: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [name]: event.target.value }));
@@ -99,8 +117,9 @@ export function BookForm({ book }: { book?: Book }) {
     const result = await save(body, book?.id);
     if (result.id !== undefined) {
       // 移るまでボタンは押せないままにする(二重登録を防ぐ)。
-      // 戻るボタンで入力の画面に戻らないように、この画面は履歴に残さない
-      router.replace(`/books/${result.id}`);
+      // 戻るボタンで入力の画面に戻らないように、登録の画面は履歴に残さない
+      if (book) showDetail(result.id);
+      else router.replace(`/books/${result.id}`);
       return;
     }
     setErrors(result.errors ?? {});
@@ -110,7 +129,7 @@ export function BookForm({ book }: { book?: Book }) {
 
   // 取り消しの戻り先は、登録では一覧、編集では詳細
   function leave() {
-    if (book) router.replace(`/books/${book.id}`);
+    if (book) showDetail(book.id);
     else router.push("/");
   }
 
