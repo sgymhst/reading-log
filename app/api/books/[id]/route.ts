@@ -1,9 +1,11 @@
-// 1件の取得と削除(API 設計書 3章)
+// 1件の取得、編集、削除(API 設計書 3章)
 import { and, eq } from "drizzle-orm";
 import { type NextRequest, NextResponse } from "next/server";
 import { getDb } from "../../../../db/client";
 import { books } from "../../../../db/schema";
+import { parseBookInput } from "../../../../lib/book-input";
 import { toBookResponse } from "../../../../lib/book-response";
+import { isJsonRequest, unreadable } from "../../../../lib/json-request";
 import { withOwner } from "../../../../lib/with-owner";
 
 // 無い番号、他の人の番号、番号でない文字は、どれも同じ返事にする(記録があることを知らせない)
@@ -25,6 +27,35 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       .select()
       .from(books)
       .where(and(eq(books.id, id), eq(books.owner_id, ownerId)));
+    return row ? NextResponse.json(toBookResponse(row)) : notFound();
+  });
+}
+
+export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  if (!isJsonRequest(request)) return unreadable();
+
+  return withOwner(request, async (ownerId) => {
+    const id = parseId((await params).id);
+    if (id === null) return notFound();
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return unreadable();
+    }
+
+    const input = parseBookInput(body);
+    if (!input.ok) {
+      return NextResponse.json({ message: input.message, errors: input.errors }, { status: 400 });
+    }
+
+    // 8項目だけを置き換える。updated_at は schema の $onUpdate が入れる
+    const [row] = await getDb()
+      .update(books)
+      .set(input.value)
+      .where(and(eq(books.id, id), eq(books.owner_id, ownerId)))
+      .returning();
     return row ? NextResponse.json(toBookResponse(row)) : notFound();
   });
 }

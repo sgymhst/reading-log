@@ -5,9 +5,8 @@ import { getDb } from "../../../db/client";
 import { books } from "../../../db/schema";
 import { parseBookInput } from "../../../lib/book-input";
 import { toBookResponse } from "../../../lib/book-response";
+import { isJsonRequest, unreadable } from "../../../lib/json-request";
 import { withOwner } from "../../../lib/with-owner";
-
-const UNREADABLE = "送られたデータを読み取れません";
 
 export async function GET(request: NextRequest) {
   return withOwner(request, async (ownerId) => {
@@ -21,19 +20,14 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  // 他のサイトのフォームは、この形式で送れない。通すと、cookie の無い送信として新しい ID を返し、
-  // 元の cookie が上書きされて記録にたどり着けなくなる。そのため cookie を付ける前に拒む
-  const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-  if (contentType !== "application/json") {
-    return NextResponse.json({ message: UNREADABLE }, { status: 400 });
-  }
+  if (!isJsonRequest(request)) return unreadable();
 
   return withOwner(request, async (ownerId) => {
     let body: unknown;
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ message: UNREADABLE }, { status: 400 });
+      return unreadable();
     }
 
     const input = parseBookInput(body);
