@@ -11,6 +11,8 @@ export async function withOwner(request: NextRequest, handle: (ownerId: string) 
     console.error(request.nextUrl.pathname, error instanceof Error ? (error.cause ?? error) : error);
     response = NextResponse.json({ message: "サーバーでエラーが発生しました" }, { status: 500 });
   }
+  // 返事は持ち主ごとに違うので、共有キャッシュにもブラウザにも残さない
+  response.headers.set("Cache-Control", "private, no-store");
   owner.setCookie(response);
   return response;
 }
