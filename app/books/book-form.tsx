@@ -6,6 +6,7 @@ import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { parseBookInput } from "../../lib/book-input";
 import { STATUS_LABELS } from "../../lib/book-labels";
 import { GENRES, STATUSES } from "../../lib/book-options";
+import { requestTimeout } from "../../lib/request-timeout";
 import type { Book } from "./use-book";
 
 const EMPTY = {
@@ -54,6 +55,7 @@ async function save(
       method: editing ? "PUT" : "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
+      signal: requestTimeout(),
     });
     const result = await response.json();
     if (response.status === (editing ? 200 : 201) && typeof result?.id === "number") return { id: result.id };

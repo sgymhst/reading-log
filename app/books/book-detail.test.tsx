@@ -102,7 +102,7 @@ describe("削除", () => {
     await openConfirm(gone);
     click("削除する");
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/"));
-    expect(fetchMock.mock.calls[1]).toEqual(["/api/books/7", { method: "DELETE" }]);
+    expect(fetchMock.mock.calls[1]).toEqual(["/api/books/7", { method: "DELETE", signal: expect.any(AbortSignal) }]);
   });
 
   it("送信中はどちらのボタンも押せず、2回送らない", async () => {
