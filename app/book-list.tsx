@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { formatRating, STATUS_LABELS } from "../lib/book-labels";
 import type { toBookResponse } from "../lib/book-response";
+import { requestTimeout } from "../lib/request-timeout";
 
 type Book = ReturnType<typeof toBookResponse>;
 type State = { status: "loading" } | { status: "error" } | { status: "ok"; books: Book[] };
@@ -13,7 +14,7 @@ type State = { status: "loading" } | { status: "error" } | { status: "ok"; books
 // 返事が無い、200 でない、想定した形でない場合は、どれも失敗にする(API 設計書 5章)
 async function fetchBooks(keyword: string): Promise<Book[]> {
   const url = keyword ? `/api/books?q=${encodeURIComponent(keyword)}` : "/api/books";
-  const response = await fetch(url, { cache: "no-store" });
+  const response = await fetch(url, { cache: "no-store", signal: requestTimeout() });
   if (!response.ok) throw new Error(`status ${response.status}`);
   const body = await response.json();
   if (!Array.isArray(body?.books)) throw new Error("unexpected body");

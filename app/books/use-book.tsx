@@ -3,12 +3,13 @@
 // 1冊の読み込みと、その間の表示。詳細(S-2)と編集(S-3)で共通
 import { useEffect, useState } from "react";
 import type { toBookResponse } from "../../lib/book-response";
+import { requestTimeout } from "../../lib/request-timeout";
 
 export type Book = ReturnType<typeof toBookResponse>;
 export type BookState = { status: "loading" } | { status: "error" } | { status: "notFound" } | { status: "ok"; book: Book };
 
 async function fetchBook(id: string): Promise<BookState> {
-  const response = await fetch(`/api/books/${encodeURIComponent(id)}`, { cache: "no-store" });
+  const response = await fetch(`/api/books/${encodeURIComponent(id)}`, { cache: "no-store", signal: requestTimeout() });
   if (response.status === 404) return { status: "notFound" };
   if (!response.ok) throw new Error(`status ${response.status}`);
   const book = await response.json();

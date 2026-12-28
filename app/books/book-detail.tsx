@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { formatRating, STATUS_LABELS } from "../../lib/book-labels";
+import { requestTimeout } from "../../lib/request-timeout";
 import { type Book, BookLoadStatus, useBook } from "./use-book";
 
 const DELETE_FAILED = "削除できませんでした。もう一度お試しください。";
 
 async function deleteBook(id: number): Promise<"deleted" | "notFound" | "failed"> {
   try {
-    const response = await fetch(`/api/books/${id}`, { method: "DELETE" });
+    const response = await fetch(`/api/books/${id}`, { method: "DELETE", signal: requestTimeout() });
     if (response.status === 204) return "deleted";
     if (response.status === 404) return "notFound";
   } catch {
