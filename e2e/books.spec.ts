@@ -79,3 +79,31 @@ test("条件に合わない入力は理由が出て、入力が残り、登録�
   await page.goto("/");
   await expect(page.getByText("まだ記録がありません")).toBeVisible();
 });
+
+test("削除は、キャンセルすると残り、削除すると一覧から消えて戻らない", async ({ page }) => {
+  for (const title of ["残す本", "消す本"]) {
+    await openForm(page);
+    await page.getByLabel("タイトル（必須）").fill(title);
+    await page.getByRole("button", { name: "保存" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  }
+  const detailUrl = page.url();
+  const dialog = page.getByRole("dialog");
+
+  await page.getByRole("button", { name: "削除", exact: true }).click();
+  await expect(dialog).toContainText("『消す本』を削除しますか？");
+  await dialog.getByRole("button", { name: "キャンセル" }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "消す本" })).toBeVisible();
+
+  await page.getByRole("button", { name: "削除", exact: true }).click();
+  await dialog.getByRole("button", { name: "削除する" }).click();
+  // 再読み込みしなくても一覧から消えていて、再読み込みしても戻らない
+  await expect(page).toHaveURL("/");
+  await expect(rows(page).locator("td:first-child")).toHaveText(["残す本"]);
+  await page.reload();
+  await expect(rows(page).locator("td:first-child")).toHaveText(["残す本"]);
+  await page.goto(detailUrl);
+  await expect(page.getByText("記録が見つかりません")).toBeVisible();
+});
