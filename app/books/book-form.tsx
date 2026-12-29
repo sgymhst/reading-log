@@ -228,7 +228,7 @@ export function BookForm({ book }: { book?: Book }) {
           <button type="button" className="button" onClick={cancel} disabled={saving}>
             取り消し
           </button>
-          <button type="submit" className="button" disabled={saving}>
+          <button type="submit" className="button primary" disabled={saving}>
             保存
           </button>
         </div>
