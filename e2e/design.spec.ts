@@ -31,8 +31,9 @@ test("水槽は、一覧では大きく、他の画面では低く出る", async
 
 test("動きを減らす設定では、水槽が止まる", async ({ page }) => {
   const moving = () =>
-    page.locator(".tank .swim, .tank .bubble").evaluateAll((items) => items.map((item) => getComputedStyle(item).animationName));
+    page.locator(".tank .swim, .tank .bubble, .tank .sway").evaluateAll((items) => items.map((item) => getComputedStyle(item).animationName));
   await page.goto("/");
+  expect(await moving()).toContain("sway");
   expect(await moving()).not.toContain("none");
   await page.emulateMedia({ reducedMotion: "reduce" });
   const stopped = await moving();

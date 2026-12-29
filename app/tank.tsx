@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { requestTimeout } from "../lib/request-timeout";
 import { type FishColor, type TankItem, type TankState, tankState } from "../lib/tank-state";
+import { Weeds } from "./weeds";
 
 const WIDTH = 904;
 
@@ -19,16 +20,6 @@ function Fish({ name, x, y, size, color, flip, className }: { name: FishColor; x
     </g>
   );
 }
-
-const weed = (x: number, height: number, color: string) => (
-  <path
-    d={`M${x} 200C${x - 14} ${200 - height * 0.35} ${x + 14} ${200 - height * 0.65} ${x - 4} ${200 - height}`}
-    stroke={color}
-    strokeWidth="7"
-    fill="none"
-    strokeLinecap="round"
-  />
-);
 
 // 色ごとの泳ぐ場所。y は水槽の高さに対する割合
 const FISH = {
@@ -120,7 +111,6 @@ export function Tank() {
   const height = pathname === "/" ? 220 : 110;
   const top = 220 - height;
   const at = (ratio: number) => top + height * ratio;
-  const grow = height / 220;
   const small = height < 150;
 
   return (
@@ -136,10 +126,7 @@ export function Tank() {
         <rect y={top} width={WIDTH} height={height} fill="url(#water)" />
         <path d={`M181 ${top}L289 ${top}L199 220L36 220Z`} fill="#fff" opacity=".1" />
         <path d={`M524 ${top}L597 ${top}L560 220L434 220Z`} fill="#fff" opacity=".07" />
-        {weed(63, 110 * grow, "#2f9c7a")}
-        {weed(99, 70 * grow, "#1f7a66")}
-        {weed(777, 130 * grow, "#1f7a66")}
-        {weed(823, 85 * grow, "#2f9c7a")}
+        <Weeds tankHeight={height} />
         <path d="M0 196Q226 180 452 194T904 190V220H0Z" fill="#6b6450" />
         {items.map((item) => (
           <g key={item} data-item={item}>
