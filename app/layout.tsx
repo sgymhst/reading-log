@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { Tank } from "./tank";
 
 export const metadata: Metadata = {
   title: "読書記録",
@@ -9,7 +10,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ja">
-      <body>{children}</body>
+      <body>
+        <div className="screen">
+          <Tank />
+          {children}
+        </div>
+      </body>
     </html>
   );
 }

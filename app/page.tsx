@@ -7,7 +7,7 @@ export default function Home() {
     <main>
       <div className="bar">
         <h1>読書記録</h1>
-        <Link className="button" href="/books/new">
+        <Link className="button primary" href="/books/new">
           本を登録
         </Link>
       </div>

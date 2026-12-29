@@ -64,7 +64,7 @@ export function BookDetail({ id }: { id: string }) {
             <Link href={`/books/${state.book.id}/edit`} className="button">
               編集
             </Link>{" "}
-            <button type="button" className="button" onClick={openConfirm}>
+            <button type="button" className="button danger" onClick={openConfirm}>
               削除
             </button>
           </span>
@@ -85,7 +85,7 @@ export function BookDetail({ id }: { id: string }) {
               <button type="button" className="button" onClick={() => dialogRef.current?.close()} disabled={deleting}>
                 キャンセル
               </button>
-              <button type="button" className="button" onClick={() => remove(state.book.id)} disabled={deleting}>
+              <button type="button" className="button danger" onClick={() => remove(state.book.id)} disabled={deleting}>
                 削除する
               </button>
             </div>
