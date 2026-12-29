@@ -131,11 +131,30 @@ describe("GET /api/books", () => {
     expect(await titles(bob)).toEqual(["Bの本"]);
   });
 
-  it("cookie の無いアクセスには、新しい ID を発行する", async () => {
+  it.each([
+    ["cookie が無い", {}],
+    ["発行した形でない cookie を持つ", cookie("short")],
+  ])("%s読み込みには、ID を発行しない", async (_label, headers: HeadersInit) => {
     await register();
-    const response = await GET(new NextRequest(URL_BOOKS));
+    const response = await GET(new NextRequest(URL_BOOKS, { headers }));
     expect(await response.json()).toEqual({ books: [] });
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("cookie の無い登録には、新しい ID を発行する", async () => {
+    const response = await POST(
+      new NextRequest(URL_BOOKS, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(input),
+      }),
+    );
+    expect(response.status).toBe(201);
     expect(response.headers.get("set-cookie")).toMatch(/^owner=[A-Za-z0-9_-]{43};.*HttpOnly/i);
+  });
+
+  it("cookie を持つ読み込みには、同じ ID を付け直して期限を延ばす", async () => {
+    expect((await list(alice)).headers.get("set-cookie")).toContain(`owner=${alice};`);
   });
 });
 
