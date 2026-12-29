@@ -1,13 +1,16 @@
 "use client";
 
-// 画面の上の水槽(画面設計書 7章)。絵は仮のもの。育ち方と汚れ方は後で作る
+// 画面の上の水槽(画面設計書 7章)。読書の記録で育ち、間が空くと汚れる。絵は仮のもの
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { requestTimeout } from "../lib/request-timeout";
+import { type FishColor, type TankItem, type TankState, tankState } from "../lib/tank-state";
 
 const WIDTH = 904;
 
-function Fish({ x, y, size, color, flip, className }: { x: number; y: number; size: number; color: string; flip?: boolean; className: string }) {
+function Fish({ name, x, y, size, color, flip, className }: { name: FishColor; x: number; y: number; size: number; color: string; flip?: boolean; className: string }) {
   return (
-    <g transform={`translate(${x} ${y}) scale(${flip ? -size : size} ${size})`}>
+    <g data-fish={name} transform={`translate(${x} ${y}) scale(${flip ? -size : size} ${size})`}>
       <g className={className}>
         <path d="M-16 0C-9-10 8-10 17 0C8 10-9 10-16 0Z" fill={color} />
         <path d="M-14 0L-27-9L-24 0L-27 9Z" fill={color} />
@@ -27,9 +30,94 @@ const weed = (x: number, height: number, color: string) => (
   />
 );
 
+// 色ごとの泳ぐ場所。y は水槽の高さに対する割合
+const FISH = {
+  orange: { x: 298, y: 0.3, size: 1.3, color: "#ffb26b", className: "swim" },
+  blue: { x: 542, y: 0.35, size: 1, color: "#8fe3ff", flip: true, className: "swim slow" },
+  pink: { x: 425, y: 0.45, size: 0.8, color: "#ff9ec4", className: "swim late" },
+  yellow: { x: 660, y: 0.28, size: 0.9, color: "#ffe066", flip: true, className: "swim slow late" },
+};
+
+// 小物は底に置く。低い水槽(110px)でも収まる高さにする
+const ITEMS: Record<TankItem, React.ReactNode> = {
+  stone: (
+    <>
+      <ellipse cx="651" cy="194" rx="26" ry="13" fill="#76858f" />
+      <ellipse cx="687" cy="198" rx="16" ry="9" fill="#5f6e79" />
+    </>
+  ),
+  shell: (
+    <g transform="translate(352 202)">
+      <path d="M-20 0C-22-30 22-30 20 0Z" fill="#f3d9c4" />
+      <path d="M0 0V-22M0 0L-13-18M0 0L13-18" stroke="#b98d76" strokeWidth="2" />
+    </g>
+  ),
+  coral: (
+    <path
+      transform="translate(566 204)"
+      d="M0 0V-44M0-16L-18-32V-46M0-26L17-40V-52M-18-32L-28-40M17-40L28-44"
+      stroke="#ff7f6e"
+      strokeWidth="6"
+      strokeLinecap="round"
+      fill="none"
+    />
+  ),
+  chest: (
+    <g transform="translate(462 204)">
+      <rect x="-24" y="-20" width="48" height="20" fill="#8a5a2b" />
+      <path d="M-24-20C-24-40 24-40 24-20Z" fill="#a66f37" />
+      <path d="M-24-20H24M-12-34V0M12-34V0" stroke="#e8c15a" strokeWidth="3" fill="none" />
+      <rect x="-5" y="-23" width="10" height="9" fill="#e8c15a" />
+    </g>
+  ),
+  ship: (
+    <g transform="translate(205 206) rotate(-8)">
+      <path d="M-62-30H66L44 0H-40Z" fill="#5b4636" />
+      <path d="M-4-30V-78M28-30V-60" stroke="#5b4636" strokeWidth="5" />
+      <path d="M-2-74L22-52L-2-46Z" fill="#c9c2b0" />
+      <g fill="#14222e">
+        <circle cx="-26" cy="-17" r="5" />
+        <circle cx="0" cy="-17" r="5" />
+        <circle cx="26" cy="-17" r="5" />
+      </g>
+    </g>
+  ),
+};
+
+// 記録を読み込めるまでと、読み込めないときの水槽
+const INITIAL = tankState([], new Date(0));
+
+async function fetchTank(): Promise<TankState> {
+  const response = await fetch("/api/books", { cache: "no-store", signal: requestTimeout() });
+  if (!response.ok) throw new Error(`status ${response.status}`);
+  const body = await response.json();
+  if (!Array.isArray(body?.books)) throw new Error("unexpected body");
+  return tankState(body.books, new Date());
+}
+
+// 登録、編集、削除の後は必ず画面が移るので、移るたびに読み直す
+function useTank(pathname: string) {
+  const [state, setState] = useState(INITIAL);
+  useEffect(() => {
+    // 画面を移った後に届いた古い返事は使わない
+    let stale = false;
+    fetchTank().then(
+      (next) => !stale && setState(next),
+      // 水槽は飾りなので、失敗は知らせない
+      () => !stale && setState(INITIAL),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [pathname]);
+  return state;
+}
+
 export function Tank() {
   // 一覧だけ大きくする。下の端をそろえ、上の端で高さを変える
-  const height = usePathname() === "/" ? 220 : 110;
+  const pathname = usePathname();
+  const { fish, items, dirt } = useTank(pathname);
+  const height = pathname === "/" ? 220 : 110;
   const top = 220 - height;
   const at = (ratio: number) => top + height * ratio;
   const grow = height / 220;
@@ -37,7 +125,7 @@ export function Tank() {
 
   return (
     // 飾りなので、読み上げの対象にしない
-    <div className="tank" style={{ height }} aria-hidden="true">
+    <div className="tank" style={{ height }} data-dirt={dirt} aria-hidden="true">
       <svg viewBox={`0 ${top} ${WIDTH} ${height}`} preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
@@ -53,15 +141,28 @@ export function Tank() {
         {weed(777, 130 * grow, "#1f7a66")}
         {weed(823, 85 * grow, "#2f9c7a")}
         <path d="M0 196Q226 180 452 194T904 190V220H0Z" fill="#6b6450" />
-        <ellipse cx="651" cy="194" rx="26" ry="13" fill="#46525c" />
-        <ellipse cx="687" cy="198" rx="16" ry="9" fill="#46525c" opacity=".8" />
-        <Fish x={298} y={at(0.3)} size={small ? 0.9 : 1.3} color="#ffb26b" className="swim" />
-        <Fish x={542} y={at(0.55)} size={small ? 0.8 : 1} color="#8fe3ff" flip className="swim slow" />
-        <Fish x={425} y={at(0.68)} size={0.7} color="#ffb26b" className="swim late" />
+        {items.map((item) => (
+          <g key={item} data-item={item}>
+            {ITEMS[item]}
+          </g>
+        ))}
+        {fish.map((name) => {
+          const { y, size, ...look } = FISH[name];
+          return <Fish key={name} name={name} {...look} y={at(y)} size={small ? size * 0.75 : size} />;
+        })}
         <g fill="#fff" opacity=".45">
           <circle className="bubble" cx="723" cy="170" r="4" />
           <circle className="bubble late" cx="741" cy="185" r="2.5" />
         </g>
+        {/* 汚れは一番手前に重ねる */}
+        {dirt > 0 && <rect y={top} width={WIDTH} height={height} fill="#6f7a2a" opacity={dirt === 1 ? 0.35 : 0.5} />}
+        {dirt === 2 && (
+          <g fill="#4f7d24" opacity=".85">
+            <path d={`M0 ${top}H60Q40 ${at(0.2)} 18 ${at(0.25)}T0 ${at(0.55)}Z`} />
+            <path d={`M904 ${top}H830Q860 ${at(0.15)} 884 ${at(0.3)}T904 ${at(0.65)}Z`} />
+            <path d="M0 220V192Q60 176 120 196T260 198T420 190T580 200T750 188T904 196V220Z" />
+          </g>
+        )}
       </svg>
     </div>
   );

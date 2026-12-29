@@ -11,9 +11,12 @@ const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 export function resolveOwner(request: NextRequest) {
   const current = request.cookies.get(OWNER_COOKIE)?.value;
-  const token = current && TOKEN_PATTERN.test(current) ? current : randomBytes(32).toString("base64url");
+  const issued = Boolean(current && TOKEN_PATTERN.test(current));
+  const token = issued ? current! : randomBytes(32).toString("base64url");
 
   return {
+    // こちらが発行した形の cookie を持って来たか
+    issued,
     // DB の owner_id に使う値
     ownerId: createHash("sha256").update(token).digest("hex"),
     // 返事に cookie を付ける。毎回付け直して、期限を延ばす
