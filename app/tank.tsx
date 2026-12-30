@@ -54,12 +54,27 @@ const ITEMS: Record<TankItem, React.ReactNode> = {
     />
   ),
   chest: (
-    <g transform="translate(462 204)">
+    <g transform="translate(428 204)">
       <rect x="-24" y="-20" width="48" height="20" fill="#8a5a2b" />
       <path d="M-24-20C-24-40 24-40 24-20Z" fill="#a66f37" />
       <path d="M-24-20H24M-12-34V0M12-34V0" stroke="#e8c15a" strokeWidth="3" fill="none" />
       <rect x="-5" y="-23" width="10" height="9" fill="#e8c15a" />
     </g>
+  ),
+  // 竜宮城。ほかの小物と魚の後ろに描く。低い水槽では小さくして、屋根が切れないようにする
+  palace: (
+    <>
+      <path d="M-50 0V-8H50V0Z" fill="#d8cfc0" />
+      <path d="M-36-8V-38H36V-8Z" fill="#f1e3cf" />
+      <path d="M-32-8V-38M-13-8V-38M13-8V-38M32-8V-38" stroke="#d9483b" strokeWidth="5" />
+      <path d="M-8-8V-22Q0-32 8-22V-8Z" fill="#14222e" />
+      <path d="M-56-36Q-40-40-32-52H32Q40-40 56-36Z" fill="#2f8f7d" />
+      <path d="M-20-52V-66H20V-52Z" fill="#f1e3cf" />
+      <path d="M-17-52V-66M0-52V-66M17-52V-66" stroke="#d9483b" strokeWidth="4" />
+      <path d="M-40-64Q-26-68-18-80H18Q26-68 40-64Z" fill="#2f8f7d" />
+      <path d="M-18-80H18M-56-36H56M-40-64H40" stroke="#e8c15a" strokeWidth="2.5" />
+      <circle cy="-86" r="5" fill="#e8c15a" />
+    </>
   ),
   ship: (
     <g transform="translate(205 206) rotate(-8)">
@@ -74,6 +89,20 @@ const ITEMS: Record<TankItem, React.ReactNode> = {
     </g>
   ),
 };
+
+// 気泡。底の3か所から列になって上る。delay は上り始めをずらす秒数
+const BUBBLES = [
+  { x: 176, y: 196, r: 3.5, delay: 0 },
+  { x: 182, y: 176, r: 2, delay: 2.3 },
+  { x: 172, y: 154, r: 2.5, delay: 4.6 },
+  { x: 394, y: 192, r: 2.5, delay: 1.2 },
+  { x: 388, y: 170, r: 1.8, delay: 3.5 },
+  { x: 397, y: 146, r: 3, delay: 5.8 },
+  { x: 723, y: 190, r: 4, delay: 0.6 },
+  { x: 738, y: 172, r: 2.5, delay: 2 },
+  { x: 718, y: 152, r: 2, delay: 3.9 },
+  { x: 731, y: 132, r: 3, delay: 5.3 },
+];
 
 // 記録を読み込めるまでと、読み込めないときの水槽
 const INITIAL = tankState([], new Date(0));
@@ -128,8 +157,9 @@ export function Tank() {
         <path d={`M524 ${top}L597 ${top}L560 220L434 220Z`} fill="#fff" opacity=".07" />
         <Weeds tankHeight={height} />
         <path d="M0 196Q226 180 452 194T904 190V220H0Z" fill="#6b6450" />
-        {items.map((item) => (
-          <g key={item} data-item={item}>
+        {/* 大きい竜宮城を先に描いて、ほかの小物の後ろにする */}
+        {[...items].sort((a, b) => Number(b === "palace") - Number(a === "palace")).map((item) => (
+          <g key={item} data-item={item} transform={item === "palace" ? `translate(508 200) scale(${small ? 0.85 : 1})` : undefined}>
             {ITEMS[item]}
           </g>
         ))}
@@ -137,9 +167,10 @@ export function Tank() {
           const { y, size, ...look } = FISH[name];
           return <Fish key={name} name={name} {...look} y={at(y)} size={small ? size * 0.75 : size} />;
         })}
-        <g fill="#fff" opacity=".45">
-          <circle className="bubble" cx="723" cy="170" r="4" />
-          <circle className="bubble late" cx="741" cy="185" r="2.5" />
+        <g fill="#fff" opacity=".55">
+          {BUBBLES.map(({ x, y, r, delay }) => (
+            <circle key={`${x}-${y}`} className="bubble" cx={x} cy={y} r={r} style={{ animationDelay: `-${delay}s` }} />
+          ))}
         </g>
         {/* 汚れは一番手前に重ねる */}
         {dirt > 0 && <rect y={top} width={WIDTH} height={height} fill="#6f7a2a" opacity={dirt === 1 ? 0.35 : 0.5} />}

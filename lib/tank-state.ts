@@ -7,6 +7,7 @@ const STAGES = [
   { done: 10, item: "coral", fish: "pink" },
   { done: 15, item: "chest", fish: "yellow" },
   { done: 20, item: "ship" },
+  { done: 30, item: "palace" },
 ] as const;
 
 // 最後に登録・更新してから、この日数がたつと汚れが1段階進む

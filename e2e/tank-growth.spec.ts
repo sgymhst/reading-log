@@ -40,6 +40,17 @@ test("読了を20冊にすると、魚は4色、小物は5種類になる", asyn
   await expect(items(page)).toHaveCount(5);
 });
 
+test("竜宮城は、読了29冊では出ず、30冊で出る", async ({ page }) => {
+  const palace = page.locator('.tank [data-item="palace"]');
+  await addDone(page, 29);
+  await page.goto("/");
+  await expect(items(page)).toHaveCount(5);
+  await expect(palace).toHaveCount(0);
+  await addDone(page, 1);
+  await page.reload();
+  await expect(palace).toHaveCount(1);
+});
+
 test("最後の記録から日がたつと、水槽が汚れる", async ({ page }) => {
   await addDone(page, 1);
   const tank = page.locator(".tank");
