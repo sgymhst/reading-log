@@ -49,3 +49,11 @@ next-env.d.ts
 # Playwright の実行結果
 /test-results/
 /playwright-report/
+
+# Terraform(state と backend.hcl には ID や秘密の値が入る。lock ファイルはコミットする)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+backend.hcl
+crash.log

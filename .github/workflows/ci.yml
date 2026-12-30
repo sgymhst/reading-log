@@ -56,3 +56,37 @@ jobs:
       - run: npm test
       # 中で build してから、ブラウザのテストを実行する
       - run: npm run test:e2e
+
+  # Terraform の検査。AWS には接続しない(認証情報は使わない)
+  terraform:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+
+      - run: terraform fmt -check -recursive infra
+
+      - name: validate と test
+        working-directory: infra/app
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+          terraform test
+
+  # EC2 の起動スクリプトをコンテナで実行して、入口の確認と回数制限を確かめる
+  boot-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+
+      - run: bash infra/test/boot-test.sh

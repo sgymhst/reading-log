@@ -1,0 +1,164 @@
+#!/bin/bash
+# EC2 の初回起動で 1 度だけ実行される。ログ: /var/log/user-data.log
+# これは Terraform のテンプレート。「$」の次に「{」が続く部分は Terraform が置き換える
+set -euxo pipefail
+exec > >(tee /var/log/user-data.log) 2>&1
+
+dnf install -y nginx libatomic tar xz
+
+# メモリ 1GB の機種なので、スワップを作る
+if [ ! -f /swapfile ]; then
+  dd if=/dev/zero of=/swapfile bs=1M count=1024
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+# Node.js は公式の配布物を、版を固定して入れる
+node_file=node-v${node_version}-linux-x64.tar.xz
+curl -fsSL --retry 5 -o "/tmp/$node_file" "https://nodejs.org/dist/v${node_version}/$node_file"
+echo "${node_sha256}  /tmp/$node_file" | sha256sum -c -
+mkdir -p /opt/node
+tar -xJf "/tmp/$node_file" -C /opt/node --strip-components=1
+rm "/tmp/$node_file"
+
+id app || useradd --system --home-dir /opt/reading-log --shell /sbin/nologin app
+mkdir -p /opt/reading-log/app /etc/reading-log
+chown -R app:app /opt/reading-log
+
+# RDS が本物かを確かめるための、AWS の CA 証明書
+curl -fsSL --retry 5 -o /etc/reading-log/rds-ca.pem \
+  "https://truststore.pki.rds.amazonaws.com/${region}/${region}-bundle.pem"
+chmod 644 /etc/reading-log/rds-ca.pem
+
+# SSM Parameter Store から値を 1 つ読む(作成直後の反映待ちに備えて再試行する)
+cat > /usr/local/bin/reading-log-param <<'EOS'
+#!/bin/bash
+for i in $(seq 1 30); do
+  if v=$(aws ssm get-parameter --region ${region} --name "${prefix}/$1" --with-decryption --query Parameter.Value --output text 2>/dev/null); then
+    printf '%s' "$v"
+    exit 0
+  fi
+  sleep 10
+done
+echo "could not read parameter $1" >&2
+exit 1
+EOS
+
+# DB の接続文字列を組み立てる(起動とマイグレーションで使う)。ファイルには残さない
+cat > /usr/local/bin/reading-log-db-url <<'EOS'
+#!/bin/bash
+set -euo pipefail
+user=$(/usr/local/bin/reading-log-param db-username)
+password=$(/usr/local/bin/reading-log-param db-password)
+host=$(/usr/local/bin/reading-log-param db-host)
+printf 'postgresql://%s:%s@%s:5432/reading_log?sslmode=verify-full&sslrootcert=/etc/reading-log/rds-ca.pem' "$user" "$password" "$host"
+EOS
+
+# Nginx の設定。入口の確認と、登録・編集・削除の回数制限
+cat > /usr/local/bin/reading-log-nginx <<'EOS'
+#!/bin/bash
+set -euo pipefail
+secret=$(/usr/local/bin/reading-log-param origin-secret)
+# 秘密の値は、root と nginx だけが読めるファイルに置く
+install -m 640 -o root -g nginx /dev/null /etc/nginx/origin-secret.conf
+printf 'map $http_x_origin_secret $origin_ok {\n  default 0;\n  "%s" 1;\n}\n' "$secret" > /etc/nginx/origin-secret.conf
+
+cat > /etc/nginx/nginx.conf <<'CONF'
+user nginx;
+worker_processes 1;
+error_log /var/log/nginx/error.log warn;
+pid /run/nginx.pid;
+
+events {
+  worker_connections 256;
+}
+
+http {
+  access_log /var/log/nginx/access.log;
+  server_tokens off;
+
+  map_hash_bucket_size 128;
+  include /etc/nginx/origin-secret.conf;
+
+  # 利用者の IP は X-Forwarded-For の最後の値(CloudFront が足した値)。
+  # ここへ届くのは CloudFront だけなので、接続元はすべて信用する
+  set_real_ip_from 0.0.0.0/0;
+  real_ip_header X-Forwarded-For;
+  real_ip_recursive off;
+
+  # 登録・編集・削除だけを数える(空の値は制限されない)
+  map $request_method $limit_key {
+    default "";
+    POST    $binary_remote_addr;
+    PUT     $binary_remote_addr;
+    DELETE  $binary_remote_addr;
+    PATCH   $binary_remote_addr;
+  }
+  limit_req_zone $limit_key zone=writes:1m rate=30r/m;
+  limit_req_status 429;
+
+  server {
+    listen 80 default_server;
+    server_name _;
+
+    if ($origin_ok = 0) {
+      return 403;
+    }
+
+    client_max_body_size 64k;
+
+    location / {
+      limit_req zone=writes burst=9 nodelay;
+      proxy_pass http://127.0.0.1:3000;
+      proxy_http_version 1.1;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Proto https;
+      proxy_set_header X-Forwarded-For $remote_addr;
+      proxy_set_header X-Origin-Secret "";
+      proxy_read_timeout 30s;
+    }
+  }
+}
+CONF
+nginx -t
+EOS
+
+# アプリの起動
+cat > /usr/local/bin/reading-log-run <<'EOS'
+#!/bin/bash
+set -euo pipefail
+DATABASE_URL=$(/usr/local/bin/reading-log-db-url)
+export DATABASE_URL
+export NODE_ENV=production
+# 外からは Nginx だけを入口にする
+export HOSTNAME=127.0.0.1
+export PORT=3000
+cd /opt/reading-log/app
+exec /opt/node/bin/node server.js
+EOS
+
+chmod 755 /usr/local/bin/reading-log-param /usr/local/bin/reading-log-db-url /usr/local/bin/reading-log-nginx /usr/local/bin/reading-log-run
+/usr/local/bin/reading-log-nginx
+systemctl enable --now nginx
+
+# 成果物が置かれるまで(初回デプロイ前)は起動しない
+cat > /etc/systemd/system/reading-log.service <<'EOS'
+[Unit]
+Description=reading-log
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/reading-log/app/server.js
+
+[Service]
+User=app
+ExecStart=/usr/local/bin/reading-log-run
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+EOS
+systemctl daemon-reload
+systemctl enable reading-log

@@ -1,0 +1,2 @@
+# backend.hcl という名前でコピーして使う(.gitignore 済み)
+bucket = "<tfstate 用のバケット名>"
