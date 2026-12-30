@@ -90,3 +90,17 @@ jobs:
           terraform_wrapper: false
 
       - run: bash infra/test/boot-test.sh
+
+  # 本物の成果物を作って反映し、TLS の PostgreSQL につないで確かめる。AWS には接続しない
+  release-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+
+      - run: bash infra/test/release-test.sh
