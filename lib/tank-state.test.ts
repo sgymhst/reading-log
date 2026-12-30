@@ -21,6 +21,8 @@ describe("豪華さ", () => {
     [15, ["orange", "blue", "pink", "yellow"], ["stone", "shell", "coral", "chest"]],
     [19, ["orange", "blue", "pink", "yellow"], ["stone", "shell", "coral", "chest"]],
     [20, ["orange", "blue", "pink", "yellow"], ["stone", "shell", "coral", "chest", "ship"]],
+    [29, ["orange", "blue", "pink", "yellow"], ["stone", "shell", "coral", "chest", "ship"]],
+    [30, ["orange", "blue", "pink", "yellow"], ["stone", "shell", "coral", "chest", "ship", "palace"]],
   ])("読了 %i 冊", (count, fish, items) => {
     expect(tankState(done(count), now)).toMatchObject({ fish, items });
   });

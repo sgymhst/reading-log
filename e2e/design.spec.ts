@@ -33,6 +33,7 @@ test("動きを減らす設定では、水槽が止まる", async ({ page }) => 
   const moving = () =>
     page.locator(".tank .swim, .tank .bubble, .tank .sway").evaluateAll((items) => items.map((item) => getComputedStyle(item).animationName));
   await page.goto("/");
+  await expect(page.locator(".tank .bubble")).toHaveCount(10);
   expect(await moving()).toContain("sway");
   expect(await moving()).not.toContain("none");
   await page.emulateMedia({ reducedMotion: "reduce" });
