@@ -58,6 +58,8 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .slow { animation-duration: 13s; }
 .late { animation-delay: -4s; }
 .bubble { animation: rise 7s linear infinite; }
+.sway { animation: sway 7s ease-in-out infinite alternate; }
+@keyframes sway { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
 @keyframes swim { to { transform: translateX(34px); } }
 @keyframes rise { to { transform: translateY(-160px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .swim, .bubble { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .swim, .bubble, .sway { animation: none; } }
