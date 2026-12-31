@@ -3,8 +3,8 @@
 // 画面の上の水槽(画面設計書 7章)。読書の記録で育ち、間が空くと汚れる。絵は仮のもの
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { requestTimeout } from "../lib/request-timeout";
-import { type FishColor, type TankItem, type TankState, tankState } from "../lib/tank-state";
+import { fetchBooks } from "../lib/fetch-books";
+import { type FishColor, type TankItem, tankState } from "../lib/tank-state";
 import { Weeds } from "./weeds";
 
 const WIDTH = 904;
@@ -107,22 +107,14 @@ const BUBBLES = [
 // 記録を読み込めるまでと、読み込めないときの水槽
 const INITIAL = tankState([], new Date(0));
 
-async function fetchTank(): Promise<TankState> {
-  const response = await fetch("/api/books", { cache: "no-store", signal: requestTimeout() });
-  if (!response.ok) throw new Error(`status ${response.status}`);
-  const body = await response.json();
-  if (!Array.isArray(body?.books)) throw new Error("unexpected body");
-  return tankState(body.books, new Date());
-}
-
 // 登録、編集、削除の後は必ず画面が移るので、移るたびに読み直す
 function useTank(pathname: string) {
   const [state, setState] = useState(INITIAL);
   useEffect(() => {
     // 画面を移った後に届いた古い返事は使わない
     let stale = false;
-    fetchTank().then(
-      (next) => !stale && setState(next),
+    fetchBooks().then(
+      (books) => !stale && setState(tankState(books, new Date())),
       // 水槽は飾りなので、失敗は知らせない
       () => !stale && setState(INITIAL),
     );

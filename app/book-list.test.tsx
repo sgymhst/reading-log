@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { forgetPendingBooks } from "../lib/fetch-books";
 import { BookList } from "./book-list";
 
 const push = vi.fn();
@@ -16,6 +17,7 @@ vi.stubGlobal("fetch", fetchMock);
 
 afterEach(() => {
   cleanup();
+  forgetPendingBooks();
   push.mockReset();
   query = "";
   fetchMock.mockReset();

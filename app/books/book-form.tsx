@@ -6,6 +6,7 @@ import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { parseBookInput } from "../../lib/book-input";
 import { STATUS_LABELS } from "../../lib/book-labels";
 import { GENRES, STATUSES } from "../../lib/book-options";
+import { forgetPendingBooks } from "../../lib/fetch-books";
 import { requestTimeout } from "../../lib/request-timeout";
 import type { Book } from "./use-book";
 
@@ -64,6 +65,9 @@ async function save(
     if (explains && typeof result?.message === "string") return { banner: result.message };
   } catch {
     // 返事が無い、JSON でない場合は、下の文言を出す
+  } finally {
+    // 返事が無くても保存されていることがあるので、結果によらず読み直させる
+    forgetPendingBooks();
   }
   return { banner: SAVE_FAILED };
 }
