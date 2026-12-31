@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { formatRating, STATUS_LABELS } from "../../lib/book-labels";
+import { forgetPendingBooks } from "../../lib/fetch-books";
 import { requestTimeout } from "../../lib/request-timeout";
 import { type Book, BookLoadStatus, useBook } from "./use-book";
 
@@ -17,6 +18,9 @@ async function deleteBook(id: number): Promise<"deleted" | "notFound" | "failed"
     if (response.status === 404) return "notFound";
   } catch {
     // 返事が無い場合も、失敗として知らせる
+  } finally {
+    // 返事が無くても削除されていることがあるので、結果によらず読み直させる
+    forgetPendingBooks();
   }
   return "failed";
 }
