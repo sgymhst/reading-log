@@ -29,6 +29,20 @@ terraform destroy                       # 使い終わったら消す
 
 commit 済みのファイルから手元の Docker でビルドし、S3 経由で EC2 に置きます。EC2 の上でマイグレーションを流してから、アプリを切り替えます。マイグレーションに失敗した場合と、新しいアプリが応答しない場合は、古いアプリのままです。最後に、CloudFront 経由で応答することと、EC2 に直接つながらないことを確かめます。
 
+## 設定を変えたとき
+
+`apply` が成功しても、動いているサーバーに届かない変更があります。起動スクリプト(`user_data.sh.tftpl`)は、サーバーを作った最初の1回しか実行されないためです。
+
+| 変えるもの | すること |
+|---|---|
+| `node_version` と `node_sha256`、起動スクリプトの中身(Nginx の回数制限など) | `terraform apply "-replace=aws_instance.app"` でサーバーを作り直し、続けて `deploy.ps1` で反映する |
+| `db_password_version` | `apply` の後に `deploy.ps1` で反映し直す(アプリは起動のときにパスワードを読む) |
+| `db_instance_class` | 次のメンテナンスの時間まで反映されない(`apply_immediately` を指定していないため) |
+
+サーバーを作り直しても、DB の記録は残ります。反映するまでの間、画面は 502 になります。`"-replace=..."` の引用符は省かないでください(Windows PowerShell 5.1 では引数が2つに割れます)。`node_version` は `scripts/aws/Dockerfile` の版とそろえます(ずれるとテストが失敗します)。
+
+この表はコードと AWS、Terraform の仕様から判断したもので、AWS 上では試していません。
+
 ## 困ったとき
 
 | 症状 | 確かめること |

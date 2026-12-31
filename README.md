@@ -4,6 +4,8 @@
 
 公開先: https://reading-log-gamma-ruddy.vercel.app/
 
+同じアプリを [AWS で公開する構成](#aws-版展示用)も作っています(展示用で、常には動かしていません)。
+
 ![読書記録の一覧画面。上に魚、水草、沈没船などがいる水槽、下に本のタイトル・著者・状態・評価の表](docs/images/list.png)
 
 ## できること
@@ -32,6 +34,7 @@
 | 入力の確認 | Zod |
 | テスト | Vitest、Testing Library、Playwright |
 | CI と公開 | GitHub Actions、Vercel、Neon |
+| AWS 版(展示用) | CloudFront、EC2(Nginx)、RDS、S3、SSM、Terraform |
 
 選んだ理由は [技術選定書](docs/技術選定書.md) にまとめています。
 
@@ -43,6 +46,8 @@
 | [画面設計書](docs/画面設計書.md) | 画面の構成と動き([試作の HTML](docs/prototype/) もあります) |
 | [API設計書](docs/API設計書.md) | 画面とサーバーがやり取りする約束 |
 | [技術選定書](docs/技術選定書.md) | 使う技術と、その理由 |
+| [AWS 構成設計書](docs/AWS構成設計書.md) | AWS 版の構成と、その理由 |
+| [infra の手順書](infra/README.md) | AWS の環境を作る・反映する・消す手順 |
 | [機能詳細](docs/機能詳細.md) | 機能ごとのまとめと受け入れ基準 |
 | [品質チェック報告書](docs/品質チェック報告書.md) | 必須の機能ができた時点の診断の記録 |
 | [品質チェック報告書(2回目)](docs/品質チェック報告書_2.md) | AWS 対応後の診断の記録 |
@@ -97,6 +102,18 @@ Remove-Item Env:DATABASE_URL               # 失敗したときも実行する
 ```
 
 接続文字列にはパスワードが含まれる。ファイル、コミット、Issue、チャットには書かない。
+
+## AWS 版(展示用)
+
+Terraform で AWS に環境を作り、同じアプリを公開できる。見せる期間だけ作り、終わったら消す。**消すと記録はすべて失われる。** Vercel 版とはデータを共有しない。画面には試用版であることの注意を出す。
+
+```mermaid
+flowchart LR
+    user["ブラウザ"] -->|HTTPS| cf["CloudFront"] --> ec2["EC2<br/>Nginx と Next.js"] --> rds[("RDS PostgreSQL")]
+```
+
+- 構成と理由: [AWS 構成設計書](docs/AWS構成設計書.md)
+- 作る・反映する・消す手順: [infra/README.md](infra/README.md)
 
 ## 確認のコマンド
 
