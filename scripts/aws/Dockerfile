@@ -4,7 +4,8 @@ FROM node:26.13.1-bookworm-slim AS build
 WORKDIR /build
 COPY . .
 RUN npm ci --no-audit --no-fund
-ENV BUILD_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1
+# NEXT_PUBLIC_DEMO_NOTICE: 試用版の注意を画面に出す(app/demo-notice.tsx)
+ENV BUILD_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_DEMO_NOTICE=1
 RUN npm run build
 
 # app: サーバー本体 / migrate: マイグレーション / install.sh: EC2 での反映

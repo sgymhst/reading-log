@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DemoNotice } from "./demo-notice";
 import "./globals.css";
 import { Tank } from "./tank";
 
@@ -13,6 +14,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <div className="screen">
           <Tank />
+          <DemoNotice />
           {children}
         </div>
       </body>
