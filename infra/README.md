@@ -8,7 +8,7 @@ Terraform で、読書記録管理アプリの展示用の環境を AWS に作�
 
 ## 使い方
 
-Terraform 1.11 以上、AWS CLI、Docker、git が必要です。認証は `AWS_PROFILE` で渡します。
+Terraform 1.11 以上、AWS CLI、Docker、git が必要です。認証は `AWS_PROFILE` で渡します。`deploy.ps1` は `-AwsProfile` でも指定できます(優先順は `-AwsProfile`、`AWS_PROFILE`、`schedule-app-tf`)。
 
 ```powershell
 cd infra/app
