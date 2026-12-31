@@ -4,11 +4,11 @@ Terraform で、読書記録管理アプリの展示用の環境を AWS に作�
 
 **作ると料金(無料プランのクレジット)がかかります。`destroy` すると、登録された記録はすべて失われます。**
 
-アプリを配置する手順は、まだありません(Issue #73)。`apply` しただけでは、画面は 502 になります。
+`apply` しただけでは、画面は 502 になります。続けてアプリを反映してください。
 
 ## 使い方
 
-Terraform 1.11 以上と AWS CLI が必要です。認証は `AWS_PROFILE` で渡します。
+Terraform 1.11 以上、AWS CLI、Docker、git が必要です。認証は `AWS_PROFILE` で渡します。
 
 ```powershell
 cd infra/app
@@ -19,13 +19,37 @@ terraform apply                         # 表示される site_url が公開の 
 terraform destroy                       # 使い終わったら消す
 ```
 
+## アプリの反映
+
+リポジトリの直下で実行します。
+
+```powershell
+.\scripts\deploy.ps1
+```
+
+commit 済みのファイルから手元の Docker でビルドし、S3 経由で EC2 に置きます。EC2 の上でマイグレーションを流してから、アプリを切り替えます。マイグレーションに失敗した場合と、新しいアプリが応答しない場合は、古いアプリのままです。最後に、CloudFront 経由で応答することと、EC2 に直接つながらないことを確かめます。
+
+## 困ったとき
+
+| 症状 | 確かめること |
+|---|---|
+| `AuthFailure` や認証の期限切れ | `aws login --profile schedule-app` をやり直す |
+| `first boot script failed` | Session Manager でサーバーに入り、`/var/log/user-data.log` を読む |
+| `new app did not answer, rolling back` | サーバーの `journalctl -u reading-log` を読む |
+
+## 公開するとき
+
+- 見る人に、**試用版で、記録は後で消えること**と、**個人情報を入力しないこと**を伝える
+- 使い終わったら `terraform destroy` で消す
+
 ## テスト
 
-どちらも AWS には接続しません。CI でも実行します。
+どれも AWS には接続しません。CI でも実行します。
 
 | 確かめること | コマンド |
 |---|---|
 | 入口の制限、キャッシュ、権限などの設定 | `terraform -chdir=infra/app test` |
 | 起動スクリプト(秘密のヘッダー、回数制限、ファイルの権限) | `bash infra/test/boot-test.sh`(Docker が必要) |
+| 成果物の作成と反映(TLS の DB、登録から削除まで、失敗時に古いアプリが残ること) | `bash infra/test/release-test.sh`(Docker が必要。commit 済みのファイルをビルドする) |
 
 IAM の権限、systemd、CloudFront、RDS への接続は、実際に `apply` して確かめます(設計書 10 章)。
