@@ -36,6 +36,7 @@ fieldset label { margin-right: 16px; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 th { white-space: nowrap; color: var(--sub); font-size: 13px; }
+.notice { margin: -8px 0 16px; font-size: 13px; color: var(--sub); text-align: center; }
 .banner { border: 1px solid var(--danger); border-radius: 6px; color: var(--danger); padding: 8px 12px; margin-bottom: 12px; }
 .field { display: grid; grid-template-columns: 9em 1fr; gap: 4px 8px; margin: 0 0 10px; align-items: center; }
 fieldset.field { border: 0; padding: 0; }

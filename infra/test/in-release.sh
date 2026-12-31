@@ -58,6 +58,10 @@ mine=(-H "Cookie: $cookie")
 expect "本人の一覧に出る" 1 "$(curl -s "${SECRET[@]}" "${mine[@]}" $B/api/books | grep -c release-test)"
 expect "別のブラウザには出ない" '{"books":[]}' "$(curl -s "${SECRET[@]}" $B/api/books)"
 expect "別のブラウザは番号を指定しても読めない" 404 "$(code $B/api/books/$id)"
+# 詳細はサーバーで毎回描くので、ビルド時に埋め込めていないと、この画面だけ注意が消える
+for path in / /books/$id; do
+  expect "試用版の注意が出る($path)" yes "$(curl -s "${SECRET[@]}" "$B$path" | grep -q '個人情報は入力しないでください' && echo yes || echo no)"
+done
 expect "編集できる" 200 "$(code "${mine[@]}" "${JSON[@]}" -X PUT -d "$(book edited-title)" $B/api/books/$id)"
 
 bash /tmp/install.sh /work/release.tar.gz >/tmp/install.log 2>&1
