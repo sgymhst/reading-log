@@ -48,6 +48,7 @@ commit 済みのファイルから手元の Docker でビルドし、S3 経由�
 | 症状 | 確かめること |
 |---|---|
 | `AuthFailure` や認証の期限切れ | `aws login --profile schedule-app` をやり直す |
+| 反映で SSM Run Command だけが `AccessDenied` になる | AWS コンソールからサインアウトして `aws login --profile schedule-app` をやり直す。サインインが古いと起きた(2026-12-31、開始から約25時間) |
 | `first boot script failed` | Session Manager でサーバーに入り、`/var/log/user-data.log` を読む |
 | `new app did not answer, rolling back` | サーバーの `journalctl -u reading-log` を読む |
 
